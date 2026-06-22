@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ставки — свечи — Логистика</title>
+  <script src="shared-orders.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0e14;
+      --surface: rgba(32, 30, 42, 0.88);
+      --surface-solid: #22202c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-light: rgba(255, 255, 255, 0.12);
+      --text: rgba(255, 255, 255, 0.95);
+      --text-secondary: rgba(255, 255, 255, 0.62);
+      --text-tertiary: rgba(255, 255, 255, 0.42);
+      --accent: #8b92ff;
+      --accent-bright: #a5abff;
+      --accent-glow: rgba(139, 146, 255, 0.38);
+      --emerald: #22c55e;
+      --coral: #f87171;
+      --gold: #f5c842;
+      --sidebar-w: 188px;
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh;
+      gap: 10px;
+      padding: 12px 16px;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: saturate(140%) blur(20px);
+      -webkit-backdrop-filter: saturate(140%) blur(20px);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 14px;
+      padding: 8px 14px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 32px; height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #fff;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .header-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+    .header-sub { font-size: 11px; color: var(--text-secondary); margin-left: 4px; }
+    .nav { display: flex; gap: 6px; margin-left: auto; }
+
+    .nav-link {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-size: 11px; font-weight: 500;
+      text-decoration: none;
+      transition: background 0.18s, color 0.18s, border-color 0.18s;
+    }
+
+    .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+    .nav-link.active {
+      background: rgba(124, 131, 240, 0.18);
+      border-color: rgba(124, 131, 240, 0.45);
+      color: var(--accent-bright);
+    }
+
+    .main-body {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .filters-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .filter-panel {
+      border-radius: 12px;
+      padding: 10px 10px 8px;
+      flex-shrink: 0;
+    }
+
+    .filter-panel h3 {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .filter-list {
+      list-style: none;
+      max-height: 120px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .filter-list li {
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      line-height: 1.3;
+    }
+
+    .filter-list li:hover { background: rgba(124, 131, 240, 0.14); color: var(--accent-bright); }
+
+    .filter-list li.selected {
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .order-search-input {
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .order-search-input:focus {
+      border-color: rgba(124, 131, 240, 0.45);
+      box-shadow: 0 0 0 2px rgba(124, 131, 240, 0.18);
+    }
+
+    .order-search-hint {
+      margin-top: 4px;
+      font-size: 9px;
+      color: var(--text-tertiary);
+    }
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-radius: 14px;
+      padding: 12px 16px;
+      flex-shrink: 0;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 14px 18px;
+    }
+
+    .toolbar-row.actions {
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .filter-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      padding: 5px 11px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+
+    .seg-btn.active {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent-bright);
+      font-weight: 600;
+    }
+
+    .months-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .months-grid .seg-btn {
+      padding: 4px 2px;
+      font-size: 10px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .months-grid .seg-btn.active {
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 280px;
+    }
+
+    .chip-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .chip-btn:hover { color: var(--text); }
+    .chip-btn.active {
+      background: rgba(124, 131, 240, 0.18);
+      border-color: rgba(124, 131, 240, 0.45);
+      color: var(--accent-bright);
+    }
+
+    .reset-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    .reset-btn:hover {
+      background: rgba(240, 112, 120, 0.12);
+      border-color: rgba(240, 112, 120, 0.35);
+      color: var(--coral);
+    }
+
+    .chart-panel {
+      border-radius: 14px;
+      padding: 14px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .chart-head h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-left: 3px solid var(--gold);
+      padding-left: 10px;
+    }
+
+    .chart-meta { font-size: 11px; color: var(--text-tertiary); }
+
+    #chartContainer {
+      flex: 1 1 0;
+      min-height: 0;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-item strong { color: var(--text); font-weight: 600; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .dot-up { background: var(--emerald); }
+    .dot-down { background: var(--coral); }
+
+    .ohlc-tip {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      min-height: 1.2em;
+    }
+
+    .ohlc-tip span { color: var(--text); font-weight: 500; }
+
+    @media (max-width: 1100px) {
+      .main-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .filters-left {
+        flex-direction: row;
+        flex-wrap: wrap;
+        overflow: visible;
+      }
+      .filter-panel { flex: 1 1 140px; }
+      .months-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 768px) {
+      .ohlc-tip { margin-left: 0; width: 100%; }
+      .months-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .reset-btn { margin-left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <a class="logo" href="index.html" title="На главную">L</a>
+      <div>
+        <span class="header-title">Ставки доставки</span>
+        <span class="header-sub">— OHLC, средневзвеш. по объёму и стране</span>
+      </div>
+      <nav class="nav">
+        <a class="nav-link" href="index.html">Дашборд</a>
+        <a class="nav-link" href="map.html">Карта</a>
+        <a class="nav-link active" href="candles.html">Свечи</a>
+        <a class="nav-link" href="analytics.html">Аналитика</a>
+      </nav>
+    </header>
+
+    <div class="main-body">
+      <aside class="filters-left">
+        <div class="filter-panel glass">
+          <h3>№ заявки</h3>
+          <input type="search" id="orderSearch" class="order-search-input" placeholder="Поиск…" autocomplete="off">
+          <div class="order-search-hint" id="orderSearchHint"></div>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Заказчик</h3>
+          <ul class="filter-list" id="filterCustomer"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Перевозчик</h3>
+          <ul class="filter-list" id="filterCarrier"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Страна</h3>
+          <ul class="filter-list" id="filterCountry"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Логист</h3>
+          <ul class="filter-list" id="filterLogist"></ul>
+        </div>
+      </aside>
+
+      <div class="content">
+        <div class="toolbar glass">
+          <div class="toolbar-row">
+            <div class="filter-group">
+              <span class="filter-label">Год выезда</span>
+              <div class="segmented" id="filterYear"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Квартал</span>
+              <div class="segmented" id="filterQuarter">
+                <button type="button" class="seg-btn" data-key="quarters" data-value="1">1</button>
+                <button type="button" class="seg-btn" data-key="quarters" data-value="2">2</button>
+                <button type="button" class="seg-btn" data-key="quarters" data-value="3">3</button>
+                <button type="button" class="seg-btn" data-key="quarters" data-value="4">4</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Период свечи</span>
+              <div class="segmented" id="filterPeriod">
+                <button type="button" class="seg-btn active" data-key="period" data-value="month">Месяц</button>
+                <button type="button" class="seg-btn" data-key="period" data-value="quarter">Квартал</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Валюта</span>
+              <div class="segmented" id="filterCurrency">
+                <button type="button" class="seg-btn active" data-key="currency" data-value="USD">USD</button>
+                <button type="button" class="seg-btn" data-key="currency" data-value="EUR">EUR</button>
+                <button type="button" class="seg-btn" data-key="currency" data-value="CNY">CNY</button>
+              </div>
+            </div>
+          </div>
+          <div class="toolbar-row">
+            <div class="filter-group" style="flex:1;min-width:0;">
+              <span class="filter-label">Месяц выезда</span>
+              <div class="months-grid" id="filterMonth"></div>
+            </div>
+          </div>
+          <div class="toolbar-row actions">
+            <div class="filter-group">
+              <span class="filter-label">Тип ТС</span>
+              <div class="chip-group" id="filterTsType"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Загрузка</span>
+              <div class="chip-group" id="filterLoadType"></div>
+            </div>
+            <button type="button" class="reset-btn" id="resetBtn">↺ Сбросить всё</button>
+          </div>
+        </div>
+
+        <div class="chart-panel glass">
+          <div class="chart-head">
+            <h2 id="chartTitle">Ставка доставки по периодам</h2>
+            <span class="chart-meta" id="chartMeta">—</span>
+          </div>
+          <div id="chartContainer"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="legend-bar glass">
+      <div class="legend-item"><span class="dot dot-up"></span> Рост: <strong>close ≥ open</strong></div>
+      <div class="legend-item"><span class="dot dot-down"></span> Падение: <strong>close &lt; open</strong></div>
+      <div class="legend-item"><strong>O/H/L/C</strong> — по странам (ср.взв.) или по дням, если страна одна</div>
+      <div class="ohlc-tip" id="ohlcTip">Наведите на свечу для деталей</div>
+    </footer>
+  </div>
+
+  <script>
+    const MONTHS = DashData.MONTHS;
+    const DATA_VERSION = 4;
+    let ALL_ORDERS = DashData.loadOrders(DATA_VERSION).map(o => ({
+      ...o,
+      year: Number(o.year) || 0,
+      quarter: Number(o.quarter) || 0,
+      month: Number(o.month) || 0,
+      tsType: o.tsType || 'Не указан',
+      loadType: o.loadType || 'Не указан'
+    }));
+
+    const state = {
+      year: null,
+      period: 'month',
+      currency: 'USD',
+      customers: new Set(),
+      carriers: new Set(),
+      countries: new Set(),
+      logists: new Set(),
+      tsTypes: new Set(),
+      loadTypes: new Set(),
+      quarters: new Set(),
+      months: new Set(),
+      orderSearch: ''
+    };
+
+    let chart = null;
+    let candleSeries = null;
+    let candlesMeta = [];
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    }
+
+    function uniqueField(key) {
+      return [...new Set(ALL_ORDERS.map(o => o[key]).filter(v => v != null && v !== '' && v !== '—'))]
+        .sort((a, b) => String(a).localeCompare(String(b), 'ru'));
+    }
+
+    function uniqueForYear(key) {
+      return [...new Set(
+        ALL_ORDERS.filter(o => o.year === state.year)
+          .map(o => o[key])
+          .filter(v => v != null && v !== '' && v !== '—' && v !== 'Не указан')
+      )].sort((a, b) => String(a).localeCompare(String(b), 'ru'));
+    }
+
+    function formatNum(n, currency) {
+      return Number(n).toLocaleString('ru-RU', {
+        minimumFractionDigits: currency === 'CNY' ? 0 : 0,
+        maximumFractionDigits: currency === 'CNY' ? 0 : 0
+      });
+    }
+
+    function renderFilterList(containerId, items, stateKey) {
+      document.getElementById(containerId).innerHTML = items.map(item => {
+        const sel = state[stateKey].has(item) ? ' selected' : '';
+        return `<li data-key="${stateKey}" data-value="${escapeHtml(item)}" class="${sel.trim()}">${escapeHtml(item)}</li>`;
+      }).join('');
+    }
+
+    function renderChips(containerId, items, stateKey) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = '<span style="font-size:10px;color:var(--text-tertiary)">—</span>';
+        return;
+      }
+      el.innerHTML = items.map(item => {
+        const active = state[stateKey].has(item) ? ' active' : '';
+        return `<button type="button" class="chip-btn${active}" data-key="${stateKey}" data-value="${escapeHtml(item)}">${escapeHtml(item)}</button>`;
+      }).join('');
+    }
+
+    function rebuildSidebarFilters() {
+      renderFilterList('filterCustomer', uniqueField('customer'), 'customers');
+      renderFilterList('filterCarrier', uniqueField('carrier'), 'carriers');
+      renderFilterList('filterCountry', uniqueField('country'), 'countries');
+      renderFilterList('filterLogist', uniqueField('logist'), 'logists');
+    }
+
+    function rebuildHeaderFilters() {
+      const validTs = new Set(uniqueForYear('tsType'));
+      const validLoad = new Set(uniqueForYear('loadType'));
+      [...state.tsTypes].forEach(v => { if (!validTs.has(v)) state.tsTypes.delete(v); });
+      [...state.loadTypes].forEach(v => { if (!validLoad.has(v)) state.loadTypes.delete(v); });
+      renderChips('filterTsType', [...validTs], 'tsTypes');
+      renderChips('filterLoadType', [...validLoad], 'loadTypes');
+    }
+
+    function buildYearFilter() {
+      const years = [...new Set(ALL_ORDERS.map(o => o.year).filter(Boolean))].sort();
+      if (!years.length) return;
+      if (!state.year || !years.includes(state.year)) state.year = years[years.length - 1];
+      document.getElementById('filterYear').innerHTML = years.map(y =>
+        `<button type="button" class="seg-btn${y === state.year ? ' active' : ''}" data-key="year" data-value="${y}">${y}</button>`
+      ).join('');
+    }
+
+    function rebuildMonthFilter() {
+      const monthsInData = [...new Set(
+        ALL_ORDERS.filter(o => o.year === state.year).map(o => o.month).filter(Boolean)
+      )].sort((a, b) => a - b);
+      const list = monthsInData.length ? monthsInData : [...Array(12)].map((_, i) => i + 1);
+      document.getElementById('filterMonth').innerHTML = list.map(m => {
+        const full = MONTHS[m - 1] || String(m);
+        const short = full.slice(0, 3);
+        return `<button type="button" class="seg-btn${state.months.has(m) ? ' active' : ''}" data-key="months" data-value="${m}" title="${escapeHtml(full)}">${escapeHtml(short)}</button>`;
+      }).join('');
+    }
+
+    function syncQuarterButtons() {
+      document.querySelectorAll('#filterQuarter [data-value]').forEach(btn => {
+        btn.classList.toggle('active', state.quarters.has(+btn.dataset.value));
+      });
+    }
+
+    function getFilteredOrders() {
+      const search = state.orderSearch.trim();
+      return ALL_ORDERS.filter(o => {
+        if (search) {
+          if (!String(o.id).includes(search)) return false;
+        } else {
+          if (Number(o.year) !== state.year) return false;
+          if (state.quarters.size && !state.quarters.has(Number(o.quarter))) return false;
+          if (state.months.size && !state.months.has(Number(o.month))) return false;
+        }
+        if (state.customers.size && !state.customers.has(o.customer)) return false;
+        if (state.carriers.size && !state.carriers.has(o.carrier)) return false;
+        if (state.countries.size && !state.countries.has(o.country)) return false;
+        if (state.logists.size && !state.logists.has(o.logist)) return false;
+        if (state.tsTypes.size && !state.tsTypes.has(o.tsType)) return false;
+        if (state.loadTypes.size && !state.loadTypes.has(o.loadType)) return false;
+        return true;
+      });
+    }
+
+    function updateSearchHint(count) {
+      const el = document.getElementById('orderSearchHint');
+      const q = state.orderSearch.trim();
+      if (!q) { el.textContent = ''; return; }
+      el.textContent = count ? `Найдено: ${count}` : 'Заявка не найдена';
+    }
+
+    function getCandles() {
+      const orders = getFilteredOrders();
+      const yearForCandles = state.orderSearch.trim() ? null : state.year;
+      return {
+        orders,
+        candles: DashData.buildRateCandles(orders, {
+          year: yearForCandles,
+          period: state.period,
+          currency: state.currency
+        })
+      };
+    }
+
+    function renderChart() {
+      const { orders, candles } = getCandles();
+      candlesMeta = candles;
+      updateSearchHint(orders.length);
+
+      const container = document.getElementById('chartContainer');
+      const periodLabel = state.period === 'quarter' ? 'по кварталам' : 'по месяцам';
+      const yearLabel = state.orderSearch.trim() ? 'все годы' : state.year;
+
+      document.getElementById('chartTitle').textContent =
+        `Средневзвеш. ставка, ${state.currency} — ${periodLabel}, ${yearLabel}`;
+      document.getElementById('chartMeta').textContent = candlesMeta.length
+        ? `${candlesMeta.length} свечей · ${candlesMeta.reduce((s, c) => s + c.count, 0)} заявок · ${orders.length} после фильтров`
+        : 'Нет данных по выбранным фильтрам';
+
+      if (chart) {
+        chart.remove();
+        chart = null;
+        candleSeries = null;
+      }
+
+      if (!candlesMeta.length) {
+        container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,0.4);font-size:13px;">Нет заявок со ставкой для построения свечей</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      chart = LightweightCharts.createChart(container, {
+        layout: {
+          background: { color: 'transparent' },
+          textColor: 'rgba(255,255,255,0.58)',
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif",
+          fontSize: 11
+        },
+        grid: {
+          vertLines: { color: 'rgba(255,255,255,0.09)' },
+          horzLines: { color: 'rgba(255,255,255,0.09)' }
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+          vertLine: { color: 'rgba(139,146,255,0.55)', labelBackgroundColor: '#6d74e8' },
+          horzLine: { color: 'rgba(139,146,255,0.55)', labelBackgroundColor: '#6d74e8' }
+        },
+        rightPriceScale: {
+          borderColor: 'rgba(255,255,255,0.12)',
+          scaleMargins: { top: 0.08, bottom: 0.06 }
+        },
+        timeScale: {
+          borderColor: 'rgba(255,255,255,0.12)',
+          timeVisible: false,
+          fixLeftEdge: true,
+          fixRightEdge: true
+        },
+        handleScroll: { vertTouchDrag: false }
+      });
+
+      candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries, {
+        upColor: '#22c55e',
+        downColor: '#ef4444',
+        borderUpColor: '#16a34a',
+        borderDownColor: '#dc2626',
+        wickUpColor: '#86efac',
+        wickDownColor: '#fca5a5'
+      });
+
+      candleSeries.setData(candlesMeta.map(c => ({
+        time: c.time,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close
+      })));
+
+      chart.timeScale().fitContent();
+
+      chart.subscribeCrosshairMove(param => {
+        const tip = document.getElementById('ohlcTip');
+        if (!param.time || !param.seriesData.size) {
+          tip.textContent = 'Наведите на свечу для деталей';
+          return;
+        }
+        const bar = param.seriesData.get(candleSeries);
+        if (!bar) return;
+        const meta = candlesMeta.find(c => c.time === param.time);
+        const cur = state.currency;
+        const methodNote = meta?.method === 'country'
+          ? ` · ${meta.countries} стр.`
+          : meta?.method === 'daily' ? ' · 1 страна' : '';
+        tip.innerHTML = meta
+          ? `<span>${meta.key}</span> · O ${formatNum(bar.open, cur)} · H ${formatNum(bar.high, cur)} · L ${formatNum(bar.low, cur)} · C ${formatNum(bar.close, cur)} ${cur} · ср. ${formatNum(meta.avg, cur)} · ${meta.count} заяв.${methodNote}`
+          : '';
+      });
+    }
+
+    function refresh() {
+      renderChart();
+    }
+
+    function resetAll() {
+      state.customers.clear();
+      state.carriers.clear();
+      state.countries.clear();
+      state.logists.clear();
+      state.tsTypes.clear();
+      state.loadTypes.clear();
+      state.quarters.clear();
+      state.months.clear();
+      state.orderSearch = '';
+      document.getElementById('orderSearch').value = '';
+      rebuildSidebarFilters();
+      rebuildHeaderFilters();
+      rebuildMonthFilter();
+      syncQuarterButtons();
+      refresh();
+    }
+
+    document.querySelector('.filters-left').addEventListener('click', e => {
+      const li = e.target.closest('li[data-key]');
+      if (!li) return;
+      const { key, value } = li.dataset;
+      if (state[key].has(value)) {
+        state[key].delete(value);
+        li.classList.remove('selected');
+      } else {
+        state[key].add(value);
+        li.classList.add('selected');
+      }
+      refresh();
+    });
+
+    document.querySelector('.content').addEventListener('click', e => {
+      const btn = e.target.closest('[data-key][data-value]');
+      if (!btn || btn.closest('.filters-left')) return;
+      const { key, value } = btn.dataset;
+
+      if (key === 'year') {
+        state.year = +value;
+        state.months.clear();
+        state.tsTypes.clear();
+        state.loadTypes.clear();
+        document.querySelectorAll('#filterYear [data-value]').forEach(b => b.classList.toggle('active', +b.dataset.value === state.year));
+        rebuildHeaderFilters();
+        rebuildMonthFilter();
+        refresh();
+        return;
+      }
+
+      if (key === 'period' || key === 'currency') {
+        state[key] = value;
+        document.querySelectorAll(`#filter${key === 'period' ? 'Period' : 'Currency'} [data-value]`).forEach(b => {
+          b.classList.toggle('active', b.dataset.value === value);
+        });
+        refresh();
+        return;
+      }
+
+      if (key === 'quarters' || key === 'months' || key === 'tsTypes' || key === 'loadTypes') {
+        const v = key === 'quarters' || key === 'months' ? +value : value;
+        if (state[key].has(v)) state[key].delete(v);
+        else state[key].add(v);
+        if (key === 'quarters') syncQuarterButtons();
+        else if (key === 'months') rebuildMonthFilter();
+        else if (key === 'tsTypes') renderChips('filterTsType', uniqueForYear('tsType'), 'tsTypes');
+        else renderChips('filterLoadType', uniqueForYear('loadType'), 'loadTypes');
+        refresh();
+      }
+    });
+
+    let searchTimer;
+    document.getElementById('orderSearch').addEventListener('input', e => {
+      state.orderSearch = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(refresh, 200);
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+
+    buildYearFilter();
+    rebuildSidebarFilters();
+    rebuildHeaderFilters();
+    rebuildMonthFilter();
+    syncQuarterButtons();
+    refresh();
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (chart) {
+          chart.applyOptions({ width: document.getElementById('chartContainer').clientWidth });
+          chart.timeScale().fitContent();
+        }
+      }, 150);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Аналитика — Логистика</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="shared-orders.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0e14; --surface: rgba(32,30,42,0.88); --surface-solid: #22202c;
+      --border: rgba(255,255,255,0.10); --text: rgba(255,255,255,0.95);
+      --text-secondary: rgba(255,255,255,0.62); --text-tertiary: rgba(255,255,255,0.42);
+      --accent: #8b92ff; --accent-bright: #a5abff; --emerald: #22c55e; --coral: #f87171;
+      --gold: #f5c842; --violet: #b794f6; --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+    .page { display: grid; grid-template-rows: auto 1fr; height: 100vh; gap: 10px; padding: 12px 16px; }
+    .glass { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; backdrop-filter: blur(20px); }
+    .header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--surface-solid); border-radius: 14px; border: 1px solid var(--border); }
+    .logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--violet)); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; text-decoration: none; }
+    .header-title { font-size: 15px; font-weight: 600; }
+    .header-sub { font-size: 11px; color: var(--text-secondary); margin-left: 6px; }
+    .nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+    .nav-link { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; text-decoration: none; }
+    .nav-link.active { background: rgba(139,146,255,0.18); border-color: rgba(139,146,255,0.45); color: var(--accent-bright); }
+    .main { display: grid; grid-template-columns: 200px 1fr; gap: 10px; min-height: 0; }
+    .sidebar { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+    .panel { padding: 10px; }
+    .panel h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); margin-bottom: 6px; }
+    .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+    .seg button { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text-secondary); font-size: 11px; cursor: pointer; }
+    .seg button.active { background: rgba(139,146,255,0.2); color: var(--accent-bright); border-color: rgba(139,146,255,0.45); }
+    .search { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text); font-size: 11px; }
+    .content { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding-right: 4px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .kpi { padding: 10px 12px; }
+    .kpi em { font-style: normal; font-size: 9px; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.04em; }
+    .kpi strong { display: block; font-size: 18px; margin-top: 4px; color: var(--accent-bright); }
+    .kpi span { font-size: 10px; color: var(--text-secondary); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { padding: 12px 14px 10px; display: flex; flex-direction: column; min-height: 220px; }
+    .card.full { grid-column: 1 / -1; }
+    .card h2 { font-size: 12px; color: var(--text-secondary); border-left: 3px solid var(--accent); padding-left: 8px; margin-bottom: 8px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .chart-wrap { flex: 1; min-height: 160px; position: relative; }
+    .chart-wrap.tall { min-height: 200px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-tertiary); font-weight: 600; font-size: 10px; text-transform: uppercase; }
+    tr:hover td { background: rgba(139,146,255,0.08); cursor: pointer; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+    .badge.bad { background: rgba(248,113,113,0.2); color: var(--coral); }
+    .badge.good { background: rgba(34,197,94,0.2); color: var(--emerald); }
+    .timeline { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .tl-item { display: grid; grid-template-columns: 100px 1fr 80px; gap: 8px; align-items: center; font-size: 11px; }
+    .tl-bar-wrap { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+    .tl-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--violet)); border-radius: 4px; }
+    .route-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .tag { font-size: 10px; padding: 3px 7px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); }
+    @media (max-width: 1100px) {
+      .main { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <a class="logo" href="index.html">L</a>
+      <div><span class="header-title">Расширенная аналитика</span><span class="header-sub">план/факт · маршрут · рейтинг</span></div>
+      <nav class="nav">
+        <a class="nav-link" href="index.html">Дашборд</a>
+        <a class="nav-link" href="map.html">Карта</a>
+        <a class="nav-link" href="candles.html">Свечи</a>
+        <a class="nav-link active" href="analytics.html">Аналитика</a>
+      </nav>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div class="panel glass">
+          <h3>Год</h3>
+          <div class="seg" id="filterYear"></div>
+        </div>
+        <div class="panel glass">
+          <h3>№ заявки</h3>
+          <input type="search" id="orderSearch" class="search" placeholder="Поиск…">
+        </div>
+        <div class="panel glass">
+          <h3>Партнёры (перевозчики)</h3>
+          <div id="carrierFilter" style="max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;font-size:10px;"></div>
+        </div>
+        <div class="panel glass">
+          <h3>Группировка отклонений</h3>
+          <div class="seg" id="devGroup">
+            <button type="button" class="active" data-value="carrier">Перевозчик</button>
+            <button type="button" data-value="tsType">Тип ТС</button>
+          </div>
+        </div>
+        <div class="panel glass">
+          <h3>Стоимость</h3>
+          <div class="seg" id="currencyMode">
+            <button type="button" class="active" data-value="USD">USD</button>
+            <button type="button" data-value="RUB">₽ RUB</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="content">
+        <div class="kpi-row">
+          <div class="kpi glass"><em>Отклонение от плана</em><strong id="kpiPlanDev">—</strong><span id="kpiPlanDevSub">—</span></div>
+          <div class="kpi glass"><em>Подготовка заявки</em><strong id="kpiPrep">—</strong><span>заявка → выезд</span></div>
+          <div class="kpi glass"><em>На границе</em><strong id="kpiBorder">—</strong><span>среднее, дн.</span></div>
+          <div class="kpi glass"><em>На СВХ</em><strong id="kpiSvh">—</strong><span>до выпуска ДТ</span></div>
+          <div class="kpi glass"><em>SLA выполненных</em><strong id="kpiSla">—</strong><span>в срок</span></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card glass">
+            <div class="card-head">
+              <h2>Опоздание от плана, дн.</h2>
+            </div>
+            <div class="chart-wrap"><canvas id="chartPlanDev"></canvas></div>
+          </div>
+          <div class="card glass">
+            <h2>Воронка: заявка → выезд</h2>
+            <div class="chart-wrap"><canvas id="chartFunnel"></canvas></div>
+          </div>
+          <div class="card glass">
+            <h2>Подготовка по логistам</h2>
+            <div class="chart-wrap"><canvas id="chartPrep"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card glass full">
+          <h2>Топ-10 проблемных заявок (клик → timeline)</h2>
+          <div style="overflow-x:auto;">
+            <table id="problemTable">
+              <thead><tr><th>№</th><th>Перевозчик</th><th>Страна</th><th>Откл., дн.</th><th>План, дн.</th><th>Факт, дн.</th><th>SLA</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card glass">
+            <h2>Маршрут заявки (timeline)</h2>
+            <div id="timelineMeta" style="font-size:11px;color:var(--text-tertiary);margin-bottom:6px;">Введите № заявки или выберите из таблицы</div>
+            <div class="route-tags" id="routeTags"></div>
+            <div class="timeline" id="timeline"></div>
+          </div>
+          <div class="card glass">
+            <h2 id="fxTitle">Стоимость в USD по месяцам</h2>
+            <div class="chart-wrap tall"><canvas id="chartFx"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card glass full">
+          <h2>Рейтинг перевозчиков</h2>
+          <div style="overflow-x:auto;">
+            <table id="ratingTable">
+              <thead><tr><th>#</th><th>Перевозчик</th><th>Балл</th><th>SLA %</th><th>Откл. план, дн.</th><th>Претензии %</th><th>Заявок</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA_VERSION = 4;
+    let ALL_ORDERS = DashData.loadOrders(DATA_VERSION);
+    const state = { year: null, devGroup: 'carrier', currency: 'USD', orderSearch: '', carriers: new Set() };
+    let charts = {};
+
+    Chart.defaults.color = 'rgba(255,255,255,0.58)';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.10)';
+
+    const C = { accent: '#8b92ff', emerald: '#22c55e', coral: '#f87171', violet: '#b794f6', gold: '#f5c842' };
+    const SCALE = {
+      grid: { color: 'rgba(255,255,255,0.09)' },
+      ticks: { color: 'rgba(255,255,255,0.52)', font: { size: 10 } }
+    };
+
+    function filterOrders() {
+      const q = state.orderSearch.trim();
+      return ALL_ORDERS.filter(o => {
+        if (q && !String(o.id).includes(q)) return false;
+        if (!q && state.year && o.year !== state.year) return false;
+        if (state.carriers.size && !state.carriers.has(o.carrier)) return false;
+        return true;
+      });
+    }
+
+    function setChart(id, canvasId, config) {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+      charts[id] = new Chart(document.getElementById(canvasId), config);
+    }
+
+    function updateKPIs(data) {
+      const plan = DashData.planDeviationStats(data);
+      const prep = DashData.prepTimeStats(data);
+      const border = DashData.borderSvhStats(data);
+      const completed = data.filter(o => o.status === 'completed');
+      const sla = completed.length ? ((completed.filter(o => !o.late).length / completed.length) * 100) : 0;
+
+      document.getElementById('kpiPlanDev').textContent = plan.total ? plan.pct.toFixed(1) + '%' : '—';
+      document.getElementById('kpiPlanDevSub').textContent = plan.total
+        ? `${plan.deviated} из ${plan.total} · ср. ${plan.avgDev.toFixed(1)} дн.`
+        : 'нет данных';
+      document.getElementById('kpiPrep').textContent = prep.count ? prep.avgDays.toFixed(1) + ' дн.' : '—';
+      document.getElementById('kpiBorder').textContent = border.borderCount ? border.borderAvg.toFixed(1) : '—';
+      document.getElementById('kpiSvh').textContent = border.svhCount ? border.svhAvg.toFixed(1) : '—';
+      document.getElementById('kpiSla').textContent = completed.length ? sla.toFixed(1) + '%' : '—';
+    }
+
+    function updatePlanChart(data) {
+      const groups = DashData.avgPlanDeviationByGroup(data, state.devGroup);
+      setChart('planDev', 'chartPlanDev', {
+        type: 'bar',
+        data: {
+          labels: groups.map(g => g.label.slice(0, 18)),
+          datasets: [{
+            label: 'Ср. опоздание, дн.',
+            data: groups.map(g => Math.round(g.avgDev * 10) / 10),
+            backgroundColor: C.coral,
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ...SCALE, ticks: { ...SCALE.ticks, maxRotation: 45 } }, y: { ...SCALE, beginAtZero: true } }
+        }
+      });
+    }
+
+    function updateFunnelChart(data) {
+      const withDates = data.filter(o => o.orderDate && o.departureDate);
+      const avg = (fn) => {
+        const vals = withDates.map(fn).filter(v => v != null && v >= 0);
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      };
+      const orderToLoad = avg(o => {
+        if (o.loadPlanDate && o.orderDate) {
+          return Math.round((new Date(o.loadPlanDate) - new Date(o.orderDate)) / 86400000);
+        }
+        return null;
+      });
+      const loadToDep = avg(o => {
+        if (o.loadFactDate && o.departureDate) {
+          return Math.round((new Date(o.departureDate) - new Date(o.loadFactDate)) / 86400000);
+        }
+        return o.prepDays != null && o.orderDate ? o.prepDays : null;
+      });
+      const prep = DashData.prepTimeStats(data).avgDays;
+      setChart('funnel', 'chartFunnel', {
+        type: 'bar',
+        data: {
+          labels: ['Заявка → загрузка (план)', 'Загрузка → выезд', 'Заявка → выезд (итого)'],
+          datasets: [{
+            label: 'Ср. дней',
+            data: [orderToLoad, loadToDep, prep].map(v => Math.round(v * 10) / 10),
+            backgroundColor: [C.violet, C.accent, C.emerald],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ...SCALE, beginAtZero: true }, y: SCALE }
+        }
+      });
+    }
+
+    function buildCarrierFilter() {
+      const carriers = [...new Set(ALL_ORDERS.map(o => o.carrier).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+      const el = document.getElementById('carrierFilter');
+      el.innerHTML = carriers.map(c => `
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--text-secondary);">
+          <input type="checkbox" value="${c.replace(/"/g, '&quot;')}" ${state.carriers.size === 0 || state.carriers.has(c) ? 'checked' : ''}>
+          ${c}
+        </label>`).join('');
+      if (state.carriers.size === 0) carriers.forEach(c => state.carriers.add(c));
+      el.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.carriers = new Set([...el.querySelectorAll('input:checked')].map(i => i.value));
+          refresh(false);
+        });
+      });
+    }
+
+    function updatePrepChart(data) {
+      const logists = DashData.logistPrepStats(data).slice(0, 8);
+      setChart('prep', 'chartPrep', {
+        type: 'bar',
+        data: {
+          labels: logists.map(l => l.logist),
+          datasets: [
+            { label: 'Ср. подготовка, дн.', data: logists.map(l => Math.round(l.avgPrep * 10) / 10), backgroundColor: C.accent, borderRadius: 5, yAxisID: 'y' },
+            { label: 'Заявок', data: logists.map(l => l.count), type: 'line', borderColor: C.gold, pointRadius: 3, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } },
+          scales: {
+            x: SCALE,
+            y: { ...SCALE, position: 'left', beginAtZero: true },
+            y1: { ...SCALE, position: 'right', grid: { drawOnChartArea: false }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function updateProblemTable(data) {
+      const rows = DashData.topProblemOrders(data, 10);
+      const tbody = document.querySelector('#problemTable tbody');
+      tbody.innerHTML = rows.length ? rows.map(o => `
+        <tr data-id="${o.id}">
+          <td>${o.id}</td>
+          <td>${o.carrier}</td>
+          <td>${o.country}</td>
+          <td><span class="badge bad">+${o.planDeviationDays}</span></td>
+          <td>${o.deliveryDaysPlan ?? '—'}</td>
+          <td>${o.deliveryDays || '—'}</td>
+          <td>${o.late ? '<span class="badge bad">опозд.</span>' : '<span class="badge good">в срок</span>'}</td>
+        </tr>`).join('') : '<tr><td colspan="7" style="color:var(--text-tertiary)">Нет заявок с отклонением от плана</td></tr>';
+
+      tbody.querySelectorAll('tr[data-id]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          state.orderSearch = tr.dataset.id;
+          document.getElementById('orderSearch').value = tr.dataset.id;
+          showTimeline(Number(tr.dataset.id));
+          refresh(false);
+        });
+      });
+    }
+
+    function showTimeline(orderId) {
+      const o = ALL_ORDERS.find(x => Number(x.id) === Number(orderId));
+      const meta = document.getElementById('timelineMeta');
+      const tl = document.getElementById('timeline');
+      const tags = document.getElementById('routeTags');
+      if (!o) {
+        meta.textContent = 'Заявка не найдена';
+        tl.innerHTML = '';
+        tags.innerHTML = '';
+        return;
+      }
+      meta.textContent = `Заявка №${o.id} · ${o.carrier} · ${o.country}`;
+      const route = [o.portDeparture && `Порт: ${o.portDeparture}→${o.portArrival}`, o.airportDeparture && `Аэропорт: ${o.airportDeparture}→${o.airportArrival}`, o.stationDeparture && `Ж/Д: ${o.stationDeparture}→${o.stationArrival}`, o.vesselName && `Судно: ${o.vesselName}`, o.flightNo && `Рейс: ${o.flightNo}`, o.containerNo && `Конт: ${o.containerNo}`, o.carNo && `Авто: ${o.carNo}`, o.borderCrossing && `Граница: ${o.borderCrossing}`].filter(Boolean);
+      tags.innerHTML = route.map(t => `<span class="tag">${t}</span>`).join('');
+
+      const stages = o.timeline || DashData.buildTimeline(o);
+      if (!stages.length) {
+        tl.innerHTML = '<div style="color:var(--text-tertiary);font-size:11px">Нет дат этапов</div>';
+        return;
+      }
+      const t0 = new Date(stages[0].date);
+      const t1 = new Date(stages[stages.length - 1].date);
+      const span = Math.max(1, t1 - t0);
+      tl.innerHTML = stages.map(s => {
+        const pct = Math.max(8, ((new Date(s.date) - t0) / span) * 100);
+        return `<div class="tl-item"><span>${s.label}</span><div class="tl-bar-wrap"><div class="tl-bar" style="width:${pct}%"></div></div><span>${s.date}</span></div>`;
+      }).join('');
+    }
+
+    function updateFxChart(data) {
+      const useRub = state.currency === 'RUB';
+      document.getElementById('fxTitle').textContent = useRub
+        ? 'Средняя стоимость в ₽ по месяцам (курс на дату заявки)'
+        : 'Средняя стоимость в USD по месяцам';
+
+      let points;
+      if (useRub) {
+        points = DashData.rubCostSeries(data);
+        setChart('fx', 'chartFx', {
+          type: 'line',
+          data: {
+            labels: points.map(p => p.month),
+            datasets: [
+              { label: 'Ср. стоимость ₽', data: points.map(p => p.avgCostRub), borderColor: C.gold, backgroundColor: 'rgba(245,200,66,0.15)', fill: true, tension: 0.35, yAxisID: 'y' },
+              { label: 'Курс USD', data: points.map(p => p.avgFxUsd), borderColor: C.violet, borderDash: [4,4], tension: 0.35, yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } },
+            scales: {
+              x: SCALE,
+              y: { ...SCALE, position: 'left', beginAtZero: false },
+              y1: { ...SCALE, position: 'right', grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+      } else {
+        const byMonth = new Map();
+        data.filter(o => o.costUsd > 0 && o.orderDate).forEach(o => {
+          const k = o.orderDate.slice(0, 7);
+          if (!byMonth.has(k)) byMonth.set(k, []);
+          byMonth.get(k).push(o.costUsd);
+        });
+        points = [...byMonth.entries()].sort().map(([m, arr]) => ({
+          month: m,
+          avg: Math.round(arr.reduce((a, b) => a + b, 0) / arr.length)
+        }));
+        setChart('fx', 'chartFx', {
+          type: 'line',
+          data: {
+            labels: points.map(p => p.month),
+            datasets: [{ label: 'Ср. USD', data: points.map(p => p.avg), borderColor: C.emerald, backgroundColor: 'rgba(34,197,94,0.12)', fill: true, tension: 0.35 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: SCALE, y: { ...SCALE, beginAtZero: false } }
+          }
+        });
+      }
+    }
+
+    function updateRatingTable(data) {
+      const rows = DashData.buildCarrierRating(data);
+      document.querySelector('#ratingTable tbody').innerHTML = rows.length ? rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.carrier}</td>
+          <td><strong style="color:var(--accent-bright)">${r.score}</strong></td>
+          <td>${r.sla}%</td>
+          <td>${r.avgDev}</td>
+          <td>${r.claimPct}%</td>
+          <td>${r.orders}</td>
+        </tr>`).join('') : '<tr><td colspan="7" style="color:var(--text-tertiary)">Недостаточно данных</td></tr>';
+    }
+
+    function buildYearFilter() {
+      const years = [...new Set(ALL_ORDERS.map(o => o.year).filter(Boolean))].sort();
+      if (!state.year || !years.includes(state.year)) state.year = years[years.length - 1];
+      document.getElementById('filterYear').innerHTML = years.map(y =>
+        `<button type="button" class="${y === state.year ? 'active' : ''}" data-value="${y}">${y}</button>`
+      ).join('');
+    }
+
+    function refresh(showTimelineForSearch) {
+      const data = filterOrders();
+      updateKPIs(data);
+      updatePlanChart(data);
+      updateFunnelChart(data);
+      updatePrepChart(data);
+      updateProblemTable(data);
+      updateFxChart(data);
+      updateRatingTable(data);
+      if (showTimelineForSearch !== false && state.orderSearch.trim()) {
+        showTimeline(state.orderSearch.trim());
+      }
+    }
+
+    document.getElementById('filterYear').addEventListener('click', e => {
+      const btn = e.target.closest('[data-value]');
+      if (!btn) return;
+      state.year = +btn.dataset.value;
+      state.orderSearch = '';
+      document.getElementById('orderSearch').value = '';
+      document.querySelectorAll('#filterYear button').forEach(b => b.classList.toggle('active', +b.dataset.value === state.year));
+      refresh();
+    });
+
+    document.getElementById('devGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-value]');
+      if (!btn) return;
+      state.devGroup = btn.dataset.value;
+      document.querySelectorAll('#devGroup button').forEach(b => b.classList.toggle('active', b === btn));
+      refresh(false);
+    });
+
+    document.getElementById('currencyMode').addEventListener('click', e => {
+      const btn = e.target.closest('[data-value]');
+      if (!btn) return;
+      state.currency = btn.dataset.value;
+      document.querySelectorAll('#currencyMode button').forEach(b => b.classList.toggle('active', b === btn));
+      refresh(false);
+    });
+
+    let searchTimer;
+    document.getElementById('orderSearch').addEventListener('input', e => {
+      state.orderSearch = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => refresh(), 200);
+    });
+
+    buildYearFilter();
+    buildCarrierFilter();
+    refresh();
+  </script>
+</body>
+</html>

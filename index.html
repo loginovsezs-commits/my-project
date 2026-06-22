@@ -1,0 +1,2785 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Логистика</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      height: 100%;
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+
+    :root {
+      --bg: #0f0e14;
+      --bg-2: #16151e;
+      --surface: rgba(32, 30, 42, 0.82);
+      --surface-solid: #22202c;
+      --surface-elevated: #2a2836;
+      --surface-hover: #323040;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-light: rgba(255, 255, 255, 0.15);
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255,255,255,0.06);
+      --shadow-hover: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255,255,255,0.08);
+      --text: rgba(255, 255, 255, 0.95);
+      --text-secondary: rgba(255, 255, 255, 0.62);
+      --text-tertiary: rgba(255, 255, 255, 0.42);
+
+      --accent: #8b92ff;
+      --accent-bright: #a5abff;
+      --accent-glow: rgba(139, 146, 255, 0.38);
+      --violet: #b794f6;
+      --cyan: #38bdf8;
+      --mint: #2dd4bf;
+      --emerald: #22c55e;
+      --amber: #fbbf24;
+      --gold: #f5c842;
+      --gold-light: #fde047;
+      --coral: #f87171;
+      --rose: #fb7185;
+
+      --radius: 16px;
+      --radius-sm: 12px;
+      --radius-pill: 980px;
+      --sidebar-w: 192px;
+      --kpi-w: 172px;
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 55% at 15% -5%, rgba(124, 131, 240, 0.14), transparent 55%),
+        radial-gradient(ellipse 60% 45% at 85% 5%, rgba(167, 139, 250, 0.10), transparent 50%),
+        radial-gradient(ellipse 70% 40% at 50% 110%, rgba(212, 160, 23, 0.07), transparent 55%),
+        linear-gradient(175deg, var(--bg) 0%, var(--bg-2) 100%);
+      color: var(--text);
+      height: 100%;
+      width: 100%;
+      max-width: 100vw;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+      width: 100%;
+      max-width: 100%;
+      gap: 10px;
+      padding: 12px 16px 12px;
+      overflow: hidden;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: saturate(140%) blur(20px);
+      -webkit-backdrop-filter: saturate(140%) blur(20px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    /* Header — compact toolbar */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      border-radius: 14px;
+      padding: 7px 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-light);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .header-divider {
+      width: 1px;
+      height: 26px;
+      background: var(--border-light);
+      margin: 0 10px;
+      flex-shrink: 0;
+    }
+
+    .header-brand { flex-shrink: 0; }
+
+    .header-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .header-group-grow {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .param-icons, .analysis-icons {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 3px;
+    }
+
+    .param-icons {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      align-items: stretch;
+      gap: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .param-icons::-webkit-scrollbar { display: none; }
+
+    .param-filter-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .param-group-label {
+      font-size: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      padding-right: 2px;
+    }
+
+    .param-group-btns {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: nowrap;
+      min-width: 0;
+      max-width: min(240px, 22vw);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+
+    .param-group-btns::-webkit-scrollbar { display: none; }
+
+    .param-filter-divider {
+      width: 1px;
+      align-self: stretch;
+      min-height: 22px;
+      background: var(--border-light);
+      flex-shrink: 0;
+    }
+
+    .param-empty {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      padding: 0 4px;
+    }
+
+    .param-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 10px;
+      font-weight: 500;
+      transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+      white-space: nowrap;
+      flex-shrink: 0;
+      max-width: 130px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .param-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-light);
+    }
+
+    .param-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 500;
+      transition: background 0.18s, border-color 0.18s;
+      flex-shrink: 0;
+    }
+
+    .nav-link:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-light);
+    }
+
+    .nav-link.active {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+
+    .param-btn .icon,
+    .nav-link .icon,
+    .rate-chip .chip-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .param-btn .icon svg,
+    .nav-link .icon svg,
+    .rate-chip .chip-icon svg {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .param-btn .icon {
+      font-size: 11px;
+      line-height: 1;
+      opacity: 0.85;
+      width: 14px;
+      text-align: center;
+    }
+
+    .param-btn.active .icon { opacity: 1; }
+
+    .param-btn.icon-only { padding: 5px 7px; }
+    .param-btn.icon-only .icon { width: auto; font-size: 12px; }
+
+    .upload-btn { cursor: pointer; }
+    .upload-btn.loading { opacity: 0.6; pointer-events: none; }
+    .upload-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    #excelFile { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+
+    .load-status {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 6px);
+      transform: translateX(-50%);
+      z-index: 20;
+      font-size: 9px;
+      font-weight: 500;
+      color: var(--emerald);
+      max-width: 180px;
+      line-height: 1.2;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      white-space: nowrap;
+    }
+    .load-status.visible { opacity: 1; }
+    .load-status.error { color: var(--coral); }
+
+    /* Rates — inline chips */
+    .header-rates {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .rate-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px 3px 3px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+      font-family: var(--font);
+      color: inherit;
+    }
+
+    .rate-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-light);
+    }
+
+    .rate-chip.active {
+      background: rgba(124, 131, 240, 0.14);
+      border-color: rgba(124, 131, 240, 0.45);
+      box-shadow: 0 0 0 1px rgba(124, 131, 240, 0.25);
+    }
+
+    .rate-chip.active .rate-badge {
+      box-shadow: 0 0 0 2px rgba(124, 131, 240, 0.5);
+    }
+
+    .rate-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, var(--gold-light), var(--gold));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: #1a1408;
+      box-shadow: 0 1px 8px rgba(232, 188, 74, 0.30);
+      flex-shrink: 0;
+    }
+
+    .rate-chip-data {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .rate-chip-data em {
+      font-style: normal;
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .rate-chip-data strong {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .rate-highlight {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(232, 188, 74, 0.08);
+      border: 1px solid rgba(232, 188, 74, 0.18);
+      border-radius: 8px;
+      margin-left: 2px;
+    }
+
+    .rate-highlight-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .rate-highlight-label svg {
+      width: 11px;
+      height: 11px;
+      stroke: var(--gold-light);
+      fill: none;
+      stroke-width: 2;
+    }
+
+    .rate-highlight strong,
+    #headerAvgRate {
+      background: linear-gradient(90deg, var(--gold-light), #f5d87a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, var(--accent), var(--violet));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+
+    .logo svg {
+      width: 16px;
+      height: 16px;
+      stroke: #fff;
+      fill: none;
+    }
+
+    /* Main body */
+    .main-body {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr var(--kpi-w);
+      gap: 12px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left sidebar filters */
+    .filters-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      min-height: 0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.12) transparent;
+    }
+
+    .filter-panel {
+      border-radius: var(--radius-sm);
+      padding: 10px 10px 8px;
+      flex: 1;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .filter-panel h3 {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0 4px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+
+    .filter-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 12px;
+      scrollbar-width: thin;
+    }
+
+    .filter-list li {
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: 8px;
+      user-select: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      font-weight: 400;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .filter-list li:hover { background: rgba(124, 131, 240, 0.14); color: var(--accent-bright); }
+
+    .filter-list li.selected {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      color: #fff;
+      font-weight: 500;
+      box-shadow: 0 2px 10px var(--accent-glow);
+    }
+
+    .order-search-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .order-search-input::placeholder { color: var(--text-tertiary); }
+
+    .order-search-input:focus {
+      border-color: rgba(124, 131, 240, 0.45);
+      box-shadow: 0 0 0 2px rgba(124, 131, 240, 0.18);
+    }
+
+    .order-search-hint {
+      margin-top: 5px;
+      font-size: 9px;
+      color: var(--text-tertiary);
+      line-height: 1.3;
+    }
+
+    /* Charts grid */
+    .charts-area {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.55fr) minmax(172px, 0.82fr);
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .charts-right-stack {
+      grid-column: 3;
+      grid-row: 1 / -1;
+      display: grid;
+      grid-template-rows: minmax(0, 1.18fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .charts-right-stack .chart-card {
+      padding: 8px 10px 6px;
+      min-height: 0;
+    }
+
+    .charts-right-stack .chart-title {
+      font-size: 10px;
+      margin-bottom: 3px;
+      line-height: 1.25;
+      padding-left: 8px;
+    }
+
+    .charts-right-stack .chart-wrap {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+
+    .charts-right-stack .chart-sla-tabs {
+      margin: 0 0 3px;
+    }
+
+    .chart-card.chart-sla .chart-title { border-left-color: var(--amber); }
+    .chart-card.chart-arrival .chart-title { border-left-color: var(--cyan); }
+    .chart-card.chart-tstype .chart-title { border-left-color: var(--violet); }
+
+    .chart-card {
+      border-radius: var(--radius-sm);
+      padding: 12px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      transition: box-shadow 0.2s;
+    }
+
+    .chart-card:hover { box-shadow: var(--shadow-hover); }
+
+    .chart-card.r1c1 { grid-column: 1; grid-row: 1; }
+    .chart-card.r2c1 { grid-column: 1; grid-row: 2; }
+    .chart-card.r3c1 { grid-column: 1; grid-row: 3; }
+    .chart-card.center-top { grid-column: 2; grid-row: 1 / -1; }
+
+    .chart-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      flex-shrink: 0;
+      margin-bottom: 6px;
+      padding-left: 10px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .chart-card.center-top .chart-title { border-left-color: var(--violet); }
+    .chart-card.r2c1 .chart-title { border-left-color: var(--emerald); }
+    .chart-card.r3c1 .chart-title { border-left-color: var(--gold-light); }
+
+    .chart-wrap {
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* KPI sidebar */
+    .kpi-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .kpi-card {
+      border-radius: var(--radius-sm);
+      padding: 10px 12px 10px 16px;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      transition: box-shadow 0.22s, transform 0.22s;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 10px; bottom: 10px;
+      width: 4px;
+      border-radius: 4px;
+    }
+
+    .kpi-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0.55;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    .kpi-card:nth-child(1)::before { background: linear-gradient(180deg, var(--mint), var(--emerald)); }
+    .kpi-card:nth-child(1)::after { background: linear-gradient(135deg, rgba(74,222,128,0.10), transparent 60%); }
+    .kpi-card:nth-child(2)::before { background: linear-gradient(180deg, var(--accent-bright), var(--accent)); }
+    .kpi-card:nth-child(2)::after { background: linear-gradient(135deg, rgba(124,131,240,0.10), transparent 60%); }
+    .kpi-card:nth-child(3)::before { background: linear-gradient(180deg, #fca5a5, var(--coral)); }
+    .kpi-card:nth-child(3)::after { background: linear-gradient(135deg, rgba(240,112,120,0.10), transparent 60%); }
+    .kpi-card:nth-child(4)::before { background: linear-gradient(180deg, #fcd34d, var(--amber)); }
+    .kpi-card:nth-child(4)::after { background: linear-gradient(135deg, rgba(240,176,64,0.10), transparent 60%); }
+    .kpi-card:nth-child(5)::before { background: linear-gradient(180deg, var(--violet), #8b6fd4); }
+    .kpi-card:nth-child(5)::after { background: linear-gradient(135deg, rgba(167,139,250,0.10), transparent 60%); }
+
+    .kpi-card:hover {
+      box-shadow: var(--shadow-hover);
+      transform: translateY(-2px);
+    }
+
+    .kpi-card .kpi-label {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      line-height: 1.3;
+      margin-bottom: 6px;
+      letter-spacing: 0.01em;
+      position: relative;
+    }
+
+    .kpi-card .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--text);
+      position: relative;
+    }
+
+    .kpi-trend {
+      font-size: 10px;
+      font-weight: 600;
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      letter-spacing: 0.01em;
+    }
+
+    .kpi-trend.neutral { color: var(--text-secondary); }
+    .kpi-trend.good { color: var(--emerald); }
+    .kpi-trend.bad { color: var(--coral); }
+
+    .compare-banner {
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      flex-shrink: 0;
+      background: rgba(124, 131, 240, 0.10);
+      border: 1px solid rgba(124, 131, 240, 0.22);
+    }
+
+    .compare-banner-title {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-tertiary);
+      margin-bottom: 6px;
+    }
+
+    .compare-banner-items {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .compare-banner-items span.good { color: var(--emerald); }
+    .compare-banner-items span.bad { color: var(--coral); }
+
+    .chart-sla-tabs {
+      display: flex;
+      gap: 3px;
+      margin: -1px 0 4px;
+      flex-shrink: 0;
+    }
+
+    .chart-sla-tabs button {
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 9px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .chart-sla-tabs button.active {
+      background: rgba(124, 131, 240, 0.18);
+      border-color: rgba(124, 131, 240, 0.4);
+      color: var(--accent-bright);
+    }
+
+    /* Bottom filters */
+    .bottom-filters {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-radius: var(--radius);
+      padding: 12px 18px 14px;
+      flex-shrink: 0;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .bottom-filters-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 14px 20px;
+    }
+
+    .bottom-filters-actions {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .bottom-filters-months {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .bottom-filters-months .time-group-label {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .months-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .time-group-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      border: 1px solid var(--border);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .segmented::-webkit-scrollbar { display: none; }
+
+    .time-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .time-btn {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
+      white-space: nowrap;
+    }
+
+    .months-grid .time-btn {
+      padding: 5px 4px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .time-btn:hover { color: var(--text); }
+
+    .segmented .time-btn.active {
+      background: var(--surface-hover);
+      color: var(--accent-bright);
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .months-grid .time-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 2px 10px var(--accent-glow);
+    }
+
+    .reset-filters-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s, border-color 0.18s, color 0.18s;
+      height: 32px;
+    }
+
+    .reset-filters-btn:hover {
+      background: rgba(240, 112, 120, 0.12);
+      border-color: rgba(240, 112, 120, 0.35);
+      color: var(--coral);
+    }
+
+    .kpi-card:nth-child(2) .kpi-value { color: var(--emerald); }
+    .kpi-card:nth-child(3) .kpi-value { color: var(--accent-bright); }
+    .kpi-card:nth-child(4) .kpi-value { color: var(--coral); }
+    .kpi-card:nth-child(5) .kpi-value { color: var(--amber); }
+    .kpi-card:nth-child(6) .kpi-value { font-size: 20px; letter-spacing: -0.03em; color: var(--violet); }
+    .kpi-card:nth-child(7) .kpi-value { color: var(--emerald); }
+
+    @media (max-width: 1200px) {
+      .main-body { grid-template-columns: 160px 1fr 140px; }
+      .charts-area {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto;
+      }
+      .chart-card.center-top { grid-row: auto; grid-column: 1 / -1; }
+      .charts-right-stack {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: minmax(180px, auto);
+      }
+      .charts-right-stack .chart-card { padding: 10px 12px 8px; }
+      .charts-right-stack .chart-title { font-size: 10px; }
+      .months-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .bottom-filters-actions { margin-left: 0; width: 100%; }
+      .bottom-filters-actions .reset-filters-btn { width: 100%; }
+    }
+
+    @media (max-width: 900px) {
+      .months-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .bottom-filters-months { flex-direction: column; align-items: stretch; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="logo" title="Logistics">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+      </div>
+
+      <div class="header-divider"></div>
+
+      <div class="header-group header-group-grow">
+        <div class="param-icons" id="paramIcons">
+          <div class="param-filter-group">
+            <span class="param-group-label">Тип ТС</span>
+            <div class="param-group-btns" id="filterTsType"></div>
+          </div>
+          <div class="param-filter-divider"></div>
+          <div class="param-filter-group">
+            <span class="param-group-label">Загрузка</span>
+            <div class="param-group-btns" id="filterLoadType"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-divider"></div>
+
+      <div class="header-rates">
+        <button type="button" class="rate-chip active" data-currency="USD" title="Показать средневзвешенную ставку в USD">
+          <div class="rate-badge">$</div>
+          <div class="rate-chip-data"><em>USD</em><strong id="fxUsd">88,67 ₽</strong></div>
+        </button>
+        <button type="button" class="rate-chip" data-currency="EUR" title="Показать средневзвешенную ставку в EUR">
+          <div class="rate-badge">€</div>
+          <div class="rate-chip-data"><em>EUR</em><strong id="fxEur">—</strong></div>
+        </button>
+        <button type="button" class="rate-chip" data-currency="CNY" title="Показать средневзвешенную ставку в CNY">
+          <div class="rate-badge">¥</div>
+          <div class="rate-chip-data"><em>CNY</em><strong id="fxCny">12,29 ₽</strong></div>
+        </button>
+        <div class="rate-highlight">
+          <span class="rate-highlight-label">
+            <svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            Ставка
+          </span>
+          <strong id="headerAvgRate">7 848 USD</strong>
+        </div>
+      </div>
+
+      <div class="header-divider"></div>
+
+      <div class="header-group header-actions">
+        <a class="nav-link active" href="index.html">
+          <span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+          Дашборд
+        </a>
+        <a class="nav-link" href="map.html">
+          <span class="icon"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          Карта
+        </a>
+        <a class="nav-link" href="candles.html">
+          <span class="icon"><svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6"/><rect x="9" y="6" width="6" height="8" rx="1"/><line x1="12" y1="14" x2="12" y2="22"/><rect x="10" y="16" width="4" height="4" rx="0.5" fill="currentColor" opacity="0.5"/></svg></span>
+          Свечи
+        </a>
+        <a class="nav-link" href="analytics.html">
+          <span class="icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16l4-5 4 3 5-7"/></svg></span>
+          Аналитика
+        </a>
+        <button type="button" class="param-btn upload-btn" id="uploadBtn" title="Загрузить Excel «Сводная»">
+          <span class="icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+          Excel
+        </button>
+        <input type="file" id="excelFile" accept=".xlsx,.xls,.xlsm">
+        <span class="load-status" id="loadStatus"></span>
+        <div class="analysis-icons">
+          <button class="param-btn icon-only" title="Тип ТС"><span class="icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span></button>
+          <button class="param-btn icon-only active" title="Вероятность доставки"><span class="icon"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span></button>
+          <button class="param-btn icon-only" title="Срок доставки"><span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span></button>
+          <button class="param-btn icon-only" title="Инкотермс"><span class="icon"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span></button>
+          <button class="param-btn icon-only" title="Курсы"><span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg></span></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <div class="main-body">
+      <!-- Left filters -->
+      <aside class="filters-left">
+        <div class="filter-panel glass">
+          <h3>№ заявки</h3>
+          <input type="search" id="orderSearch" class="order-search-input" placeholder="Поиск по номеру…" autocomplete="off" spellcheck="false">
+          <div class="order-search-hint" id="orderSearchHint"></div>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Заказчик</h3>
+          <ul class="filter-list" id="filterCustomer"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Перевозчик</h3>
+          <ul class="filter-list" id="filterCarrier"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Страна отгрузки</h3>
+          <ul class="filter-list" id="filterCountry"></ul>
+        </div>
+        <div class="filter-panel glass">
+          <h3>Логист</h3>
+          <ul class="filter-list" id="filterLogist"></ul>
+        </div>
+      </aside>
+
+      <!-- Charts -->
+      <main class="charts-area">
+        <div class="chart-card glass r1c1">
+          <div class="chart-title">Среднее время доставки в днях и % опозданий</div>
+          <div class="chart-wrap"><canvas id="chartDeliveryTime"></canvas></div>
+        </div>
+        <div class="chart-card glass center-top">
+          <div class="chart-title">Количество заявок и вероятность доставки в днях (σ, 2σ, 3σ)</div>
+          <div class="chart-wrap"><canvas id="chartProbability"></canvas></div>
+        </div>
+        <div class="chart-card glass r2c1">
+          <div class="chart-title">Количество заявок</div>
+          <div class="chart-wrap"><canvas id="chartOrders"></canvas></div>
+        </div>
+        <div class="charts-right-stack">
+          <div class="chart-card glass chart-sla">
+            <div class="chart-title">SLA — % доставок в срок</div>
+            <div class="chart-sla-tabs" id="slaTabs">
+              <button type="button" data-sla="carrier" class="active">Перевозчик</button>
+              <button type="button" data-sla="customer">Заказчик</button>
+              <button type="button" data-sla="tsType">Тип ТС</button>
+            </div>
+            <div class="chart-wrap"><canvas id="chartSLA"></canvas></div>
+          </div>
+          <div class="chart-card glass chart-arrival">
+            <div class="chart-title">Срок доставки по дате прибытия, дн.</div>
+            <div class="chart-wrap"><canvas id="chartArrivalDays"></canvas></div>
+          </div>
+          <div class="chart-card glass chart-tstype">
+            <div class="chart-title">Тип транспорта</div>
+            <div class="chart-wrap"><canvas id="chartTsType"></canvas></div>
+          </div>
+        </div>
+        <div class="chart-card glass r3c1">
+          <div class="chart-title">Средняя ставка, тыс. USD и Объём перевозок, млн USD</div>
+          <div class="chart-wrap"><canvas id="chartRateVolume"></canvas></div>
+        </div>
+      </main>
+
+      <!-- KPIs -->
+      <aside class="kpi-sidebar">
+        <div class="compare-banner glass" id="compareBanner">
+          <div class="compare-banner-title">Сравнение периодов</div>
+          <div class="compare-banner-items" id="compareBannerItems">—</div>
+        </div>
+        <div class="kpi-card glass"><div class="kpi-label">Выполненные заявки</div><div class="kpi-value" id="kpiCompleted">198</div><div class="kpi-trend neutral" id="kpiCompletedTrend"></div></div>
+        <div class="kpi-card glass"><div class="kpi-label">Общее кол-во заявок</div><div class="kpi-value" id="kpiTotal">204</div><div class="kpi-trend neutral" id="kpiTotalTrend"></div></div>
+        <div class="kpi-card glass"><div class="kpi-label">Заявки с опозданием</div><div class="kpi-value" id="kpiLate">3</div><div class="kpi-trend neutral" id="kpiLateTrend"></div></div>
+        <div class="kpi-card glass"><div class="kpi-label">Заявки в работе</div><div class="kpi-value" id="kpiInProgress">6</div><div class="kpi-trend neutral" id="kpiInProgressTrend"></div></div>
+        <div class="kpi-card glass"><div class="kpi-label">Объём перевозок</div><div class="kpi-value" id="kpiVolume">1,6 млн USD</div><div class="kpi-trend neutral" id="kpiVolumeTrend"></div></div>
+        <div class="kpi-card glass"><div class="kpi-label">% в срок (SLA)</div><div class="kpi-value" id="kpiSla">—</div><div class="kpi-trend neutral" id="kpiSlaTrend"></div></div>
+      </aside>
+    </div>
+
+    <!-- Bottom time filters -->
+    <footer class="bottom-filters glass">
+      <div class="bottom-filters-top">
+        <div class="time-group">
+          <span class="time-group-label">Год выезда</span>
+          <div class="segmented" id="filterYear"></div>
+        </div>
+        <div class="time-group">
+          <span class="time-group-label">Квартал</span>
+          <div class="segmented" id="filterQuarter">
+            <button class="time-btn" data-value="1">1</button>
+            <button class="time-btn" data-value="2">2</button>
+            <button class="time-btn" data-value="3">3</button>
+            <button class="time-btn" data-value="4">4</button>
+          </div>
+        </div>
+        <div class="time-group">
+          <span class="time-group-label">Сравнение</span>
+          <div class="segmented" id="compareMode">
+            <button type="button" class="time-btn active" data-value="year">Год к году</button>
+            <button type="button" class="time-btn" data-value="quarter">Квартал к кв.</button>
+          </div>
+        </div>
+        <div class="bottom-filters-actions">
+          <button type="button" class="reset-filters-btn" id="resetFiltersBtn">↺ Сбросить всё</button>
+        </div>
+      </div>
+      <div class="bottom-filters-months">
+        <span class="time-group-label">Месяц выезда</span>
+        <div class="months-grid" id="filterMonth"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="shared-orders.js"></script>
+  <script>
+    const MONTHS = DashData.MONTHS;
+
+    const DATA_VERSION = 4;
+
+    let ALL_ORDERS = DashData.loadOrders(DATA_VERSION);
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function ensureOrderDates(o) {
+      let departureDate = o.departureDate || null;
+      let arrivalDate = o.arrivalDate || null;
+      const year = Number(o.year) || 0;
+      const month = Number(o.month) || 1;
+      const days = Number(o.deliveryDays) || 0;
+
+      if (!departureDate && year) {
+        const depDay = Math.min(28, 5 + ((Number(o.id) || 0) % 20));
+        departureDate = `${year}-${pad2(month)}-${pad2(depDay)}`;
+      }
+      if (!arrivalDate && departureDate && days > 0) {
+        const d = new Date(`${departureDate}T00:00:00`);
+        if (!isNaN(d)) {
+          d.setDate(d.getDate() + Math.round(days));
+          arrivalDate = d.toISOString().slice(0, 10);
+        }
+      } else if (!arrivalDate && year) {
+        arrivalDate = `${year}-${pad2(month)}-${pad2(Math.min(28, 10 + ((Number(o.id) || 0) % 15)))}`;
+      }
+      return { departureDate, arrivalDate };
+    }
+
+    function getArrivalMonthKey(o) {
+      if (!o.arrivalDate) return null;
+      const d = new Date(`${o.arrivalDate}T00:00:00`);
+      if (isNaN(d)) return null;
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    }
+
+    function formatArrivalMonthLabel(key) {
+      const [y, m] = key.split('-').map(Number);
+      const shortMonth = MONTHS[m - 1]?.slice(0, 3) || m;
+      return `${shortMonth} ${String(y).slice(2)}`;
+    }
+
+    function normalizeOrderFields(o) {
+      const dates = ensureOrderDates(o);
+      return DashData.enrichOrder({
+        ...o,
+        year: Number(o.year) || 0,
+        quarter: Number(o.quarter) || 0,
+        month: Number(o.month) || 0,
+        deliveryDays: Number(o.deliveryDays) || 0,
+        tsType: o.tsType || 'Не указан',
+        loadType: o.loadType || 'Не указан',
+        ratePlan: Number(o.ratePlan) || 0,
+        rateFact: Number(o.rateFact) || 0,
+        departureDate: dates.departureDate,
+        arrivalDate: dates.arrivalDate,
+        fxUsd: Number(o.fxUsd) || 0,
+        fxEur: Number(o.fxEur) || 0,
+        fxCny: Number(o.fxCny) || 0,
+        costRub: Number(o.costRub) || 0,
+        hasClaim: !!o.hasClaim
+      });
+    }
+
+    function ensureInitYear() {
+      const years = [...new Set(ALL_ORDERS.map(o => o.year).filter(Boolean))].sort((a, b) => a - b);
+      if (!years.length) return;
+      const hasData = ALL_ORDERS.some(o => o.year === state.year);
+      if (!years.includes(state.year) || !hasData) state.year = years[years.length - 1];
+    }
+
+    // ── Filter state ──
+    const state = {
+      customers: new Set(),
+      carriers: new Set(),
+      countries: new Set(),
+      logists: new Set(),
+      tsTypes: new Set(),
+      loadTypes: new Set(),
+      year: 2023,
+      quarters: new Set(),
+      months: new Set(),
+      compareMode: 'year',
+      slaDimension: 'carrier',
+      orderSearch: ''
+    };
+
+    let charts = {};
+    let filtersBound = false;
+    let timeFiltersBound = false;
+    let selectedRateCurrency = 'USD';
+
+    const RATE_COST_KEYS = { USD: 'costUsd', EUR: 'costEur', CNY: 'costCny' };
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    }
+
+    function uniqueField(key) {
+      return [...new Set(ALL_ORDERS.map(o => o[key]).filter(v => v != null && v !== '' && v !== '—'))]
+        .sort((a, b) => String(a).localeCompare(String(b), 'ru'));
+    }
+
+    function uniqueForYear(key) {
+      return [...new Set(
+        ALL_ORDERS.filter(o => o.year === state.year)
+          .map(o => o[key])
+          .filter(v => v != null && v !== '' && v !== '—' && v !== 'Не указан' && v !== 'Не указана')
+      )].sort((a, b) => String(a).localeCompare(String(b), 'ru'));
+    }
+
+    function shortLabel(text, maxLen = 16) {
+      return String(text)
+        .replace(/ООО |ЗАО |АО |ПАО |ИП /g, '')
+        .replace(/"/g, '')
+        .trim()
+        .slice(0, maxLen);
+    }
+
+    const TS_TYPE_ICONS = {
+      air: '<span class="icon"><svg viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 20 4c-1.5 0-2 1-1.5 2.5L15 10 7 8.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>',
+      road: '<span class="icon"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-3"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span>',
+      rail: '<span class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/></svg></span>',
+      box: '<span class="icon"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span>',
+      load: '<span class="icon"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M12 22.08V12"/></svg></span>',
+      user: '<span class="icon"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>'
+    };
+
+    function iconForTsType(label) {
+      const s = String(label).toLowerCase();
+      if (/ави|air/.test(s)) return TS_TYPE_ICONS.air;
+      if (/ж\s*\/?\s*д|rail|жд/.test(s)) return TS_TYPE_ICONS.rail;
+      if (/авто|road|машин/.test(s)) return TS_TYPE_ICONS.road;
+      return TS_TYPE_ICONS.box;
+    }
+
+    function iconForLoadType(label) {
+      return TS_TYPE_ICONS.load;
+    }
+
+    function renderHeaderFilterButtons(containerId, stateKey, items, iconFn) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!items.length) {
+        el.innerHTML = '<span class="param-empty">нет данных</span>';
+        return;
+      }
+      el.innerHTML = items.map(item => {
+        const active = state[stateKey].has(item) ? ' active' : '';
+        const icon = iconFn ? iconFn(item) : TS_TYPE_ICONS.user;
+        const label = shortLabel(item, 20);
+        return `<button type="button" class="param-btn${active}" data-filter="${stateKey}" data-value="${escapeHtml(item)}" title="${escapeHtml(item)}">${icon}${escapeHtml(label)}</button>`;
+      }).join('');
+    }
+
+    function rebuildHeaderFilters() {
+      const validTs = new Set(uniqueForYear('tsType'));
+      const validLoad = new Set(uniqueForYear('loadType'));
+      [...state.tsTypes].forEach(v => { if (!validTs.has(v)) state.tsTypes.delete(v); });
+      [...state.loadTypes].forEach(v => { if (!validLoad.has(v)) state.loadTypes.delete(v); });
+
+      renderHeaderFilterButtons('filterTsType', 'tsTypes', [...validTs], iconForTsType);
+      renderHeaderFilterButtons('filterLoadType', 'loadTypes', [...validLoad], iconForLoadType);
+    }
+
+    function normHeader(h) {
+      return String(h ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function buildColMap(headers) {
+      const norm = headers.map(normHeader);
+      const findExact = (...names) => {
+        for (const name of names) {
+          const n = normHeader(name);
+          const i = norm.findIndex(h => h === n);
+          if (i >= 0) return i;
+        }
+        return -1;
+      };
+      const findIncludes = (...names) => {
+        for (const name of names) {
+          const n = normHeader(name);
+          const i = norm.findIndex(h => h.includes(n));
+          if (i >= 0) return i;
+        }
+        return -1;
+      };
+      const findStatus = () => {
+        let i = findExact('статус доставки');
+        if (i >= 0) return i;
+        i = norm.findIndex(h => (h === 'статус' || h.endsWith('статус')) && !h.includes('авиа'));
+        return i;
+      };
+      const pick = (...fns) => {
+        for (const fn of fns) {
+          const i = fn();
+          if (i >= 0) return i;
+        }
+        return -1;
+      };
+
+      return {
+        id: pick(() => findExact('номер заявки'), () => findIncludes('номер заявки')),
+        customer: pick(() => findExact('listofcustomer.наименование'), () => findExact('заказчик'), () => findIncludes('заказчик', 'заказ чик')),
+        supplier: pick(() => findExact('поставщик'), () => findIncludes('поставщик')),
+        country: pick(() => findExact('страна отгрузки'), () => findIncludes('страна отгрузки')),
+        region: pick(() => findExact('province.province'), () => findIncludes('province.province', 'город отгрузки')),
+        carrier: pick(() => findExact('перевозчик (факт)'), () => findIncludes('перевозчик (факт)', 'перевозчик')),
+        logist: pick(() => findExact('ответственный:'), () => findIncludes('ответственный')),
+        transport: pick(() => findExact('listofts.тип тс'), () => findIncludes('listofts.тип тс')),
+        loadType: pick(() => findExact('listofts.тип загрузки'), () => findIncludes('listofts.тип загрузки')),
+        completed: pick(() => findExact('заявка выполнена'), () => findIncludes('заявка выполнена')),
+        statusDelivery: pick(() => findExact('статус доставки'), () => findIncludes('статус доставки')),
+        statusGeneral: findStatus(),
+        late: pick(() => findExact('прибыл с опозданием'), () => findIncludes('прибыл с опозданием')),
+        onTime: pick(() => findExact('прибыл своевременно'), () => findIncludes('прибыл своевременно')),
+        deliveryDays: pick(
+          () => findExact('срок доставки'),
+          () => findIncludes('срок доставки'),
+          () => findExact('fromtek.кол-во дней доставки по поручению'),
+          () => findIncludes('fromtek.кол-во дней доставки')
+        ),
+        loadDateFact: pick(() => findIncludes('fromtek.фактическая дата загрузки'), () => findIncludes('дата выезда')),
+        arrivalFact: pick(() => findIncludes('приб.(факт)'), () => findIncludes('fromtek.дата доставки на склад разгрузки')),
+        costUsd: pick(() => findExact('стоимостьusd'), () => findIncludes('стоимостьusd')),
+        costEur: pick(() => findExact('стоимостьeur'), () => findIncludes('стоимостьeur', 'стоимость eur')),
+        costCny: pick(() => findExact('стоимость в cny'), () => findIncludes('стоимость в cny', 'стоимость cny')),
+        ratePlan: pick(() => findExact('стоимость доставки'), () => findIncludes('стоимость доставки')),
+        rateFact: pick(() => findIncludes('стоимость дост.(факт)'), () => findIncludes('стоимость дост')),
+        rateRub: pick(() => findExact('стоимость в рублях'), () => findIncludes('стоимость в рублях')),
+        currency: pick(() => findExact('валюта'), () => findIncludes('валюта')),
+        weight: findIncludes('вес груза'),
+        departureDate: pick(() => findExact('дата выезда'), () => findIncludes('дата выезда')),
+        year: pick(() => findExact('год выезда'), () => findIncludes('год выезда')),
+        quarter: pick(() => findExact('квартал выезда'), () => findIncludes('квартал выезда', 'newcolumn.квартал')),
+        month: pick(() => findExact('месяц выезда'), () => findIncludes('месяц выезда')),
+        monthName: findIncludes('newcolumn.название месяца'),
+        fxUsd: findIncludes('для курса.table 1.курс.1'),
+        fxEur: findIncludes('для курса.table 1.курс.2'),
+        fxCny: findIncludes('для курса.cny'),
+        orderDate: pick(() => findIncludes('дата заявки')),
+        loadPlan: pick(() => findIncludes('погр.(план)'), () => findIncludes('погр. (план)')),
+        arrivalPlan: pick(() => findIncludes('приб.(план)'), () => findIncludes('приб. (план)')),
+        loadPlanTek: pick(() => findIncludes('fromtek.планируемая дата загрузки')),
+        deliveryDaysPlanCol: pick(() => findIncludes('для срока по дате выезда')),
+        deliveryDaysByArrival: pick(() => findIncludes('для срока по дате прибытия')),
+        claim: pick(() => findIncludes('претензия')),
+        containerNo: pick(() => findIncludes('№ контейнера'), () => findIncludes('контейнера')),
+        carNo: pick(() => findIncludes('№ авто')),
+        vesselName: pick(() => findIncludes('название судна')),
+        flightNo: pick(() => findIncludes('номер рейса')),
+        portDeparture: pick(() => findIncludes('порт отправления')),
+        portArrival: pick(() => findIncludes('порт прибытия')),
+        airportDeparture: pick(() => findIncludes('аэропорт отправления')),
+        airportArrival: pick(() => findIncludes('аэропорт прибытия')),
+        stationDeparture: pick(() => findIncludes('станция отправления')),
+        stationArrival: pick(() => findIncludes('станция прибытия')),
+        borderCrossing: pick(() => findIncludes('погранпереход')),
+        borderArrival: pick(() => findIncludes('фактическая дата прибытия на границу')),
+        borderDeparture: pick(() => findIncludes('фактическая дата выезда с границы')),
+        svhName: pick(() => findIncludes('свх назначения')),
+        customsRelease: pick(() => findIncludes('дата выпуска дт')),
+        svhDeparture: pick(() => findIncludes('дата вывоза с свх')),
+        warehouseDate: pick(() => findIncludes('дата доставки на склад разгрузки'))
+      };
+    }
+
+    function cellVal(row, idx) {
+      if (idx == null || idx < 0) return null;
+      const v = row[idx];
+      if (v == null || v === '') return null;
+      return v;
+    }
+
+    function parseNum(v) {
+      if (v == null || v === '') return null;
+      if (typeof v === 'number' && !isNaN(v)) return v;
+      const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+      return isNaN(n) ? null : n;
+    }
+
+    function parseBool(v) {
+      if (v == null || v === '') return false;
+      if (typeof v === 'number') return v !== 0;
+      const s = String(v).trim().toLowerCase();
+      if (s === '0' || s === 'нет' || s === 'no' || s === 'false' || s === 'ложь') return false;
+      if (s === '1' || s === 'да' || s === 'yes' || s === 'true' || s === 'истина') return true;
+      if (/выполн|доставлен|закрыт|complete|done|своевремен/.test(s)) return true;
+      if (/опозд|late|просроч/.test(s)) return true;
+      return false;
+    }
+
+    function parseFlag(v) {
+      if (v == null || v === '') return null;
+      if (typeof v === 'number') return v !== 0;
+      const s = String(v).trim().toLowerCase();
+      if (s === '0' || s === 'нет' || s === 'no' || s === 'false' || s === 'ложь') return false;
+      if (s === '1' || s === 'да' || s === 'yes' || s === 'true' || s === 'истина') return true;
+      return null;
+    }
+
+    function parseDate(v) {
+      if (v == null || v === '') return null;
+      if (v instanceof Date && !isNaN(v)) return v;
+      if (typeof v === 'number') {
+        const d = XLSX.SSF.parse_date_code(v);
+        if (d) return new Date(d.y, d.m - 1, d.d);
+      }
+      const s = String(v).trim();
+      const m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);
+      if (m) {
+        let y = +m[3]; if (y < 100) y += 2000;
+        return new Date(y, +m[2] - 1, +m[1]);
+      }
+      const d2 = new Date(s);
+      return isNaN(d2) ? null : d2;
+    }
+
+    function monthFromName(name) {
+      if (!name) return null;
+      const s = String(name).trim().toLowerCase();
+      const i = MONTHS.findIndex(m => m.toLowerCase() === s || s.startsWith(m.toLowerCase().slice(0, 3)));
+      return i >= 0 ? i + 1 : null;
+    }
+
+    function mapTransport(ts, loadType) {
+      const s = `${ts || ''} ${loadType || ''}`.toLowerCase();
+      if (/ави|air/.test(s)) return 'air';
+      if (/ж\s*\/?\s*д|rail|жд/.test(s)) return 'rail';
+      if (/ftl|полная|фура|тент/.test(s)) return 'ftl';
+      if (/ltl|сбор|неполн/.test(s)) return 'ltl';
+      if (/авто|road|машин|автом/.test(s)) return 'road';
+      return 'road';
+    }
+
+    function mapOrderStatus(row, cols) {
+      const completedFlag = parseFlag(cellVal(row, cols.completed));
+      const statusDelivery = String(cellVal(row, cols.statusDelivery) ?? '').toLowerCase();
+      const statusGeneral = String(cellVal(row, cols.statusGeneral) ?? '').toLowerCase();
+      const statusText = [statusDelivery, statusGeneral].filter(Boolean).join(' ');
+
+      const lateFlag = parseFlag(cellVal(row, cols.late));
+      const onTimeFlag = parseFlag(cellVal(row, cols.onTime));
+
+      const isCompleted = completedFlag === true
+        || /выполн|доставлен|закрыт|complete|заверш/.test(statusText);
+      const isInProgress = !isCompleted
+        && /в работе|в пути|транзит|ожид|формир|processing|направ|актив/.test(statusText);
+
+      if (isInProgress) {
+        return { status: 'inProgress', late: false, cargoStatus: 'inTransit' };
+      }
+      if (isCompleted) {
+        let late = false;
+        if (lateFlag === true) late = true;
+        else if (onTimeFlag === true) late = false;
+        else if (lateFlag === false && onTimeFlag === false) late = false;
+        else late = /опозд|late|просроч/.test(statusText);
+        return { status: 'completed', late, cargoStatus: 'delivered' };
+      }
+      if (lateFlag != null || onTimeFlag != null) {
+        return { status: 'completed', late: lateFlag === true, cargoStatus: 'delivered' };
+      }
+      return { status: 'inProgress', late: false, cargoStatus: 'inTransit' };
+    }
+
+    function parseDeliveryDays(v) {
+      if (v == null || v === '') return null;
+      const direct = parseNum(v);
+      if (direct != null && direct > 0) return Math.round(direct);
+      const m = String(v).match(/(\d+(?:[.,]\d+)?)/);
+      if (!m) return null;
+      const n = parseFloat(m[1].replace(',', '.'));
+      return n > 0 ? Math.round(n) : null;
+    }
+
+    function calcDeliveryDays(row, cols) {
+      const fromColumn = parseDeliveryDays(cellVal(row, cols.deliveryDays));
+      if (fromColumn != null && fromColumn > 0) return fromColumn;
+
+      const load = parseDate(cellVal(row, cols.loadDateFact)) || parseDate(cellVal(row, cols.departureDate));
+      const arrival = parseDate(cellVal(row, cols.arrivalFact));
+      if (load && arrival) {
+        const diff = Math.round((arrival - load) / 86400000);
+        if (diff >= 0) return diff;
+      }
+      return 0;
+    }
+
+    function resolveRateUsd(row, cols) {
+      const rateFact = parseNum(cellVal(row, cols.rateFact));
+      const ratePlan = parseNum(cellVal(row, cols.ratePlan));
+      const rateRub = parseNum(cellVal(row, cols.rateRub));
+      const fx = parseNum(cellVal(row, cols.fxUsd));
+      const cur = String(cellVal(row, cols.currency) ?? 'USD').trim().toUpperCase();
+
+      const toUsd = (val) => {
+        if (cur === 'USD' || cur === '$') return val;
+        if (cur === 'RUB' || cur === '₽' || cur === 'РУБ') return fx ? val / fx : val / 90;
+        return val;
+      };
+
+      if (rateFact != null && rateFact > 0) return toUsd(rateFact);
+      if (ratePlan != null && ratePlan > 0) return toUsd(ratePlan);
+      if (rateRub != null && rateRub > 0) return fx ? rateRub / fx : rateRub / 90;
+      return 0;
+    }
+
+    function resolveVolumeUsd(row, cols) {
+      const cargoUsd = parseNum(cellVal(row, cols.costUsd));
+      if (cargoUsd != null && cargoUsd > 0) return cargoUsd;
+      const rate = resolveRateUsd(row, cols);
+      return rate > 0 ? rate : 0;
+    }
+
+    function resolvePlanFactUsd(row, cols) {
+      const ratePlan = parseNum(cellVal(row, cols.ratePlan));
+      const rateFact = parseNum(cellVal(row, cols.rateFact));
+      const fx = parseNum(cellVal(row, cols.fxUsd));
+      const cur = String(cellVal(row, cols.currency) ?? 'USD').trim().toUpperCase();
+
+      const toUsd = (val) => {
+        if (cur === 'USD' || cur === '$') return val;
+        if (cur === 'RUB' || cur === '₽' || cur === 'РУБ') return fx ? val / fx : val / 90;
+        return val;
+      };
+
+      return {
+        ratePlan: ratePlan != null && ratePlan > 0 ? toUsd(ratePlan) : 0,
+        rateFact: rateFact != null && rateFact > 0 ? toUsd(rateFact) : 0
+      };
+    }
+
+    function resolveCosts(row, cols) {
+      let costUsd = parseNum(cellVal(row, cols.costUsd));
+      let costEur = parseNum(cellVal(row, cols.costEur));
+      let costCny = parseNum(cellVal(row, cols.costCny));
+
+      if (!costUsd || costUsd <= 0) costUsd = resolveRateUsd(row, cols) || 0;
+      if ((!costEur || costEur <= 0) && costUsd > 0) {
+        const fxEur = parseNum(cellVal(row, cols.fxEur));
+        costEur = fxEur ? costUsd * (fxEur / (parseNum(cellVal(row, cols.fxUsd)) || 88.67)) : costUsd / 1.08;
+      }
+      if ((!costCny || costCny <= 0) && costUsd > 0) {
+        const fxCny = parseNum(cellVal(row, cols.fxCny));
+        costCny = fxCny ? costUsd * ((parseNum(cellVal(row, cols.fxUsd)) || 88.67) / fxCny) : costUsd * 7.2;
+      }
+
+      return {
+        costUsd: costUsd || 0,
+        costEur: costEur || 0,
+        costCny: costCny || 0
+      };
+    }
+
+    function rowToOrder(row, cols, id) {
+      const str = (idx, fb) => {
+        const v = cellVal(row, idx);
+        return v != null ? String(v).trim() : fb;
+      };
+
+      const depDate = parseDate(cellVal(row, cols.departureDate));
+      let year = parseNum(cellVal(row, cols.year));
+      let month = parseNum(cellVal(row, cols.month)) || monthFromName(cellVal(row, cols.monthName));
+      let quarter = parseNum(cellVal(row, cols.quarter));
+
+      if (depDate) {
+        if (!year) year = depDate.getFullYear();
+        if (!month) month = depDate.getMonth() + 1;
+      }
+      if (!quarter && month) quarter = Math.ceil(month / 3);
+      if (!year) return null;
+
+      const st = mapOrderStatus(row, cols);
+      const costs = resolveCosts(row, cols);
+      const planFact = resolvePlanFactUsd(row, cols);
+      const volume = resolveVolumeUsd(row, cols);
+      const deliveryDays = calcDeliveryDays(row, cols);
+      const loadDate = parseDate(cellVal(row, cols.loadDateFact)) || parseDate(cellVal(row, cols.departureDate)) || depDate;
+      const arrivalDateParsed = parseDate(cellVal(row, cols.arrivalFact));
+      const orderDateParsed = parseDate(cellVal(row, cols.orderDate));
+      const loadPlanParsed = parseDate(cellVal(row, cols.loadPlan)) || parseDate(cellVal(row, cols.loadPlanTek));
+      const arrivalPlanParsed = parseDate(cellVal(row, cols.arrivalPlan));
+      const toIso = d => d ? d.toISOString().slice(0, 10) : null;
+      const tsType = str(cols.transport, 'Не указан');
+      const loadType = str(cols.loadType, 'Не указан');
+      const fxUsd = parseNum(cellVal(row, cols.fxUsd));
+      const fxEur = parseNum(cellVal(row, cols.fxEur));
+      const fxCny = parseNum(cellVal(row, cols.fxCny));
+      const costRub = parseNum(cellVal(row, cols.rateRub));
+
+      return {
+        id: parseNum(cellVal(row, cols.id)) ?? id,
+        customer: str(cols.customer, 'Не указан'),
+        carrier: str(cols.carrier, 'Не указан'),
+        country: str(cols.country, 'Не указана'),
+        logist: str(cols.logist, 'Не указан'),
+        supplier: str(cols.supplier, 'Не указан'),
+        region: str(cols.region, 'Не указан'),
+        year: Math.round(year),
+        quarter: quarter ? Math.round(quarter) : Math.ceil((month || 1) / 3),
+        month: month ? Math.round(month) : 1,
+        tsType,
+        loadType,
+        transport: mapTransport(tsType, loadType),
+        cargoStatus: st.cargoStatus,
+        status: st.status,
+        late: st.late,
+        deliveryDays,
+        deliveryDaysPlan: parseNum(cellVal(row, cols.deliveryDaysPlanCol)),
+        orderDate: toIso(orderDateParsed),
+        loadPlanDate: toIso(loadPlanParsed),
+        loadFactDate: toIso(parseDate(cellVal(row, cols.loadDateFact))),
+        departureDate: toIso(loadDate),
+        arrivalPlanDate: toIso(arrivalPlanParsed),
+        arrivalDate: toIso(arrivalDateParsed),
+        borderArrivalDate: toIso(parseDate(cellVal(row, cols.borderArrival))),
+        borderDepartureDate: toIso(parseDate(cellVal(row, cols.borderDeparture))),
+        customsReleaseDate: toIso(parseDate(cellVal(row, cols.customsRelease))),
+        svhDepartureDate: toIso(parseDate(cellVal(row, cols.svhDeparture))),
+        warehouseDate: toIso(parseDate(cellVal(row, cols.warehouseDate))),
+        hasClaim: parseBool(cellVal(row, cols.claim)),
+        containerNo: str(cols.containerNo, ''),
+        carNo: str(cols.carNo, ''),
+        vesselName: str(cols.vesselName, ''),
+        flightNo: str(cols.flightNo, ''),
+        portDeparture: str(cols.portDeparture, ''),
+        portArrival: str(cols.portArrival, ''),
+        airportDeparture: str(cols.airportDeparture, ''),
+        airportArrival: str(cols.airportArrival, ''),
+        stationDeparture: str(cols.stationDeparture, ''),
+        stationArrival: str(cols.stationArrival, ''),
+        borderCrossing: str(cols.borderCrossing, ''),
+        svhName: str(cols.svhName, ''),
+        costUsd: costs.costUsd,
+        costEur: costs.costEur,
+        costCny: costs.costCny,
+        costRub: costRub || 0,
+        fxUsd: fxUsd || 0,
+        fxEur: fxEur || 0,
+        fxCny: fxCny || 0,
+        ratePlan: planFact.ratePlan,
+        rateFact: planFact.rateFact,
+        rate: costs.costUsd || planFact.rateFact || planFact.ratePlan || resolveRateUsd(row, cols),
+        volume
+      };
+    }
+
+    function sheetToRows(sheet) {
+      return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
+    }
+
+    function findSvodnayaSheet(wb) {
+      if (wb.Sheets['Сводная']) {
+        const sheet = wb.Sheets['Сводная'];
+        return { sheet, rows: sheetToRows(sheet) };
+      }
+
+      const names = wb.Workbook?.Names || wb.Workbook?.names || [];
+      for (const n of names) {
+        if (normHeader(n.Name) === 'сводная' && n.Ref) {
+          const sheetPart = n.Ref.split('!')[0].replace(/^'|'$/g, '');
+          const sheet = wb.Sheets[sheetPart];
+          if (sheet) return { sheet, rows: sheetToRows(sheet) };
+        }
+      }
+
+      for (const name of wb.SheetNames) {
+        const rows = sheetToRows(wb.Sheets[name]);
+        if (!rows.length) continue;
+        const h = rows[0].map(normHeader).join('|');
+        if (h.includes('номер') && h.includes('заявки')) return { sheet: wb.Sheets[name], rows };
+        if (normHeader(name) === 'сводная') return { sheet: wb.Sheets[name], rows };
+      }
+      return null;
+    }
+
+    function parseExcelRows(rows) {
+      if (!rows || rows.length < 2) throw new Error('Таблица пуста');
+
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(5, rows.length); i++) {
+        const line = rows[i].map(normHeader).join('|');
+        if (line.includes('номер') && line.includes('заявки')) { headerIdx = i; break; }
+      }
+
+      const headers = rows[headerIdx];
+      const cols = buildColMap(headers);
+      if (cols.customer < 0 && cols.id < 0) throw new Error('Не найдены столбцы таблицы «Сводная»');
+
+      const orders = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row.some(c => c !== '' && c != null)) continue;
+        const order = rowToOrder(row, cols, i);
+        if (order) orders.push(order);
+      }
+      if (!orders.length) throw new Error('Нет строк данных в таблице');
+      return { orders, cols, headers };
+    }
+
+    function updateRatesFromData(orders, cols, rows, headerIdx) {
+      const usdEl = document.getElementById('fxUsd');
+      const eurEl = document.getElementById('fxEur');
+      const cnyEl = document.getElementById('fxCny');
+
+      const avgCol = (idx) => {
+        if (idx < 0) return null;
+        const vals = rows.slice(headerIdx + 1).map(r => parseNum(r[idx])).filter(v => v > 0);
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
+
+      const usd = avgCol(cols.fxUsd);
+      const eur = avgCol(cols.fxEur);
+      const cny = avgCol(cols.fxCny);
+
+      if (usdEl && usd) usdEl.textContent = usd.toFixed(2).replace('.', ',') + ' ₽';
+      if (eurEl) eurEl.textContent = eur ? eur.toFixed(2).replace('.', ',') + ' ₽' : '—';
+      if (cnyEl && cny) cnyEl.textContent = cny.toFixed(2).replace('.', ',') + ' ₽';
+    }
+
+    function orderWeight(o) {
+      return o.volume > 0 ? o.volume : 1;
+    }
+
+    function weightedAvgCost(data, costKey) {
+      let sumWV = 0;
+      let sumW = 0;
+      data.forEach(o => {
+        const cost = o[costKey];
+        if (!(cost > 0)) return;
+        const w = orderWeight(o);
+        sumWV += cost * w;
+        sumW += w;
+      });
+      return sumW ? sumWV / sumW : 0;
+    }
+
+    function formatRateValue(value, currency) {
+      const decimals = currency === 'CNY' ? 0 : 0;
+      const rounded = decimals ? value.toFixed(decimals) : Math.round(value);
+      const formatted = typeof rounded === 'number'
+        ? rounded.toLocaleString('ru-RU')
+        : Number(rounded).toLocaleString('ru-RU', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+      return `${formatted} ${currency}`;
+    }
+
+    function updateHeaderRate(data) {
+      const costKey = RATE_COST_KEYS[selectedRateCurrency] || 'costUsd';
+      const avg = weightedAvgCost(data, costKey);
+      document.getElementById('headerAvgRate').textContent = formatRateValue(avg, selectedRateCurrency);
+    }
+
+    function bindCurrencyChips() {
+      document.querySelectorAll('.rate-chip[data-currency]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          selectedRateCurrency = chip.dataset.currency;
+          document.querySelectorAll('.rate-chip[data-currency]').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          updateHeaderRate(getFilteredOrders());
+        });
+      });
+    }
+
+    function showLoadStatus(msg, isError) {
+      const el = document.getElementById('loadStatus');
+      el.textContent = msg;
+      el.classList.toggle('error', !!isError);
+      el.classList.add('visible');
+      setTimeout(() => el.classList.remove('visible'), isError ? 6000 : 4000);
+    }
+
+    function applyLoadedOrders(orders) {
+      ALL_ORDERS = orders.map(normalizeOrderFields);
+      DashData.persistOrders(ALL_ORDERS, DATA_VERSION);
+      state.customers.clear();
+      state.carriers.clear();
+      state.countries.clear();
+      state.logists.clear();
+      state.tsTypes.clear();
+      state.loadTypes.clear();
+      state.quarters.clear();
+      state.months.clear();
+      state.orderSearch = '';
+      const searchEl = document.getElementById('orderSearch');
+      if (searchEl) searchEl.value = '';
+
+      const years = [...new Set(orders.map(o => o.year))].sort();
+      state.year = years.includes(state.year) ? state.year : years[years.length - 1];
+
+      Object.keys(charts).forEach(k => destroyChart(k));
+      charts = {};
+
+      rebuildSidebarFilters();
+      rebuildHeaderFilters();
+      rebuildYearFilter();
+      rebuildMonthFilter();
+      refresh();
+    }
+
+    async function handleExcelUpload(file) {
+      const btn = document.getElementById('uploadBtn');
+      if (typeof XLSX === 'undefined') {
+        showLoadStatus('Не загружена библиотека XLSX. Проверьте интернет', true);
+        return;
+      }
+      btn.classList.add('loading');
+      btn.disabled = true;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+
+        const found = findSvodnayaSheet(wb);
+        if (!found?.rows?.length) throw new Error('Лист или таблица «Сводная» не найдены');
+
+        const rows = found.rows;
+        const { orders, cols } = parseExcelRows(rows);
+        let headerIdx = 0;
+        for (let i = 0; i < Math.min(5, rows.length); i++) {
+          if (rows[i].map(normHeader).join('|').includes('номер')) { headerIdx = i; break; }
+        }
+        updateRatesFromData(orders, cols, rows, headerIdx);
+
+        applyLoadedOrders(orders);
+        showLoadStatus(`Загружено ${orders.length} заявок`, false);
+      } catch (err) {
+        console.error(err);
+        showLoadStatus(err.message || 'Ошибка загрузки', true);
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+
+    // ── Filter UI helpers ──
+    function renderFilterList(containerId, items, stateKey) {
+      const ul = document.getElementById(containerId);
+      ul.innerHTML = items.map(item => {
+        const sel = state[stateKey].has(item) ? ' selected' : '';
+        return `<li data-value="${escapeHtml(item)}" data-key="${stateKey}" class="${sel.trim()}">${escapeHtml(item)}</li>`;
+      }).join('');
+    }
+
+    function rebuildSidebarFilters() {
+      renderFilterList('filterCustomer', uniqueField('customer'), 'customers');
+      renderFilterList('filterCarrier', uniqueField('carrier'), 'carriers');
+      renderFilterList('filterCountry', uniqueField('country'), 'countries');
+      renderFilterList('filterLogist', uniqueField('logist'), 'logists');
+    }
+
+    function bindFilterEvents() {
+      if (filtersBound) return;
+      document.querySelector('.filters-left').addEventListener('click', e => {
+        const li = e.target.closest('li[data-key]');
+        if (!li) return;
+        const { key, value } = li.dataset;
+        if (state[key].has(value)) {
+          state[key].delete(value);
+          li.classList.remove('selected');
+        } else {
+          state[key].add(value);
+          li.classList.add('selected');
+        }
+        refresh();
+      });
+
+      document.getElementById('paramIcons').addEventListener('click', e => {
+        const btn = e.target.closest('.param-btn[data-filter]');
+        if (!btn) return;
+        const { filter, value } = btn.dataset;
+        if (!state[filter]) return;
+        if (state[filter].has(value)) {
+          state[filter].delete(value);
+          btn.classList.remove('active');
+        } else {
+          state[filter].add(value);
+          btn.classList.add('active');
+        }
+        refresh();
+      });
+
+      filtersBound = true;
+    }
+
+    function rebuildYearFilter() {
+      const years = [...new Set(ALL_ORDERS.map(o => o.year).filter(Boolean))].sort();
+      if (!years.length) return;
+      if (!years.includes(state.year)) state.year = years[years.length - 1];
+
+      const container = document.getElementById('filterYear');
+      container.innerHTML = years.map(y =>
+        `<button class="time-btn${y === state.year ? ' active' : ''}" data-value="${y}">${y}</button>`
+      ).join('');
+    }
+
+    function rebuildMonthFilter() {
+      const monthContainer = document.getElementById('filterMonth');
+      const monthsInData = [...new Set(
+        ALL_ORDERS.filter(o => o.year === state.year).map(o => o.month).filter(Boolean)
+      )].sort((a, b) => a - b);
+
+      const list = monthsInData.length ? monthsInData : [...Array(12)].map((_, i) => i + 1);
+      monthContainer.innerHTML = list.map(m => {
+        const full = MONTHS[m - 1] || String(m);
+        const short = full.slice(0, 3);
+        return `<button type="button" class="time-btn${state.months.has(m) ? ' active' : ''}" data-value="${m}" title="${escapeHtml(full)}">${escapeHtml(short)}</button>`;
+      }).join('');
+    }
+
+    function buildTimeButtons() {
+      rebuildYearFilter();
+      rebuildMonthFilter();
+
+      if (timeFiltersBound) return;
+
+      document.getElementById('filterYear').addEventListener('click', e => {
+        const btn = e.target.closest('.time-btn');
+        if (!btn) return;
+        state.year = +btn.dataset.value;
+        document.querySelectorAll('#filterYear .time-btn').forEach(b => b.classList.toggle('active', +b.dataset.value === state.year));
+        state.months.clear();
+        state.tsTypes.clear();
+        state.loadTypes.clear();
+        rebuildMonthFilter();
+        rebuildHeaderFilters();
+        refresh();
+      });
+
+      document.getElementById('filterQuarter').addEventListener('click', e => {
+        const btn = e.target.closest('.time-btn');
+        if (!btn) return;
+        const v = +btn.dataset.value;
+        if (state.quarters.has(v)) { state.quarters.delete(v); btn.classList.remove('active'); }
+        else { state.quarters.add(v); btn.classList.add('active'); }
+        refresh();
+      });
+
+      document.getElementById('filterMonth').addEventListener('click', e => {
+        const btn = e.target.closest('.time-btn');
+        if (!btn) return;
+        const v = +btn.dataset.value;
+        if (state.months.has(v)) { state.months.delete(v); btn.classList.remove('active'); }
+        else { state.months.add(v); btn.classList.add('active'); }
+        refresh();
+      });
+
+      timeFiltersBound = true;
+    }
+
+    // ── Data filtering ──
+    function matchesDimensionFilters(o) {
+      if (state.customers.size && !state.customers.has(o.customer)) return false;
+      if (state.carriers.size && !state.carriers.has(o.carrier)) return false;
+      if (state.countries.size && !state.countries.has(o.country)) return false;
+      if (state.logists.size && !state.logists.has(o.logist)) return false;
+      if (state.tsTypes.size && !state.tsTypes.has(o.tsType)) return false;
+      if (state.loadTypes.size && !state.loadTypes.has(o.loadType)) return false;
+      return true;
+    }
+
+    function getFilteredOrdersFor(year, quarters, months) {
+      const search = state.orderSearch.trim();
+      const y = Number(year);
+      return ALL_ORDERS.filter(o => {
+        if (search) {
+          if (!String(o.id).includes(search)) return false;
+        } else {
+          if (Number(o.year) !== y) return false;
+          if (quarters.size && !quarters.has(Number(o.quarter))) return false;
+          if (months.size && !months.has(Number(o.month))) return false;
+        }
+        return matchesDimensionFilters(o);
+      });
+    }
+
+    function updateOrderSearchHint(count) {
+      const el = document.getElementById('orderSearchHint');
+      if (!el) return;
+      const q = state.orderSearch.trim();
+      if (!q) { el.textContent = ''; return; }
+      el.textContent = count
+        ? `Найдено: ${count}`
+        : 'Заявка не найдена';
+    }
+
+    function getFilteredOrders() {
+      return getFilteredOrdersFor(state.year, state.quarters, state.months);
+    }
+
+    function getComparisonPeriod() {
+      if (state.compareMode === 'quarter' && state.quarters.size === 1) {
+        const q = [...state.quarters][0];
+        if (q > 1) return { year: state.year, quarters: new Set([q - 1]), months: new Set() };
+        return { year: state.year - 1, quarters: new Set([4]), months: new Set() };
+      }
+      return { year: state.year - 1, quarters: state.quarters, months: state.months };
+    }
+
+    function getComparisonLabel(period) {
+      if (state.compareMode === 'quarter' && state.quarters.size === 1) {
+        const q = [...state.quarters][0];
+        if (q > 1) return `Q${q - 1} ${period.year}`;
+        return `Q4 ${period.year}`;
+      }
+      const parts = [`${period.year}`];
+      if (period.quarters.size === 1) parts[0] = `Q${[...period.quarters][0]} ${period.year}`;
+      else if (period.quarters.size) parts.push([...period.quarters].sort().map(q => `Q${q}`).join(', '));
+      if (period.months.size === 1) parts[0] = `${MONTHS[[...period.months][0] - 1]} ${period.year}`;
+      return parts.join(' · ');
+    }
+
+    function computeMetrics(data) {
+      const completed = data.filter(o => o.status === 'completed');
+      const completedCount = completed.length;
+      const total = data.length;
+      const late = completed.filter(o => o.late).length;
+      const inProgress = data.filter(o => o.status === 'inProgress').length;
+      const volume = sumBy(data.filter(o => o.volume > 0), o => o.volume);
+      const costKey = RATE_COST_KEYS[selectedRateCurrency] || 'costUsd';
+      const avgRate = weightedAvgCost(data, costKey);
+      const slaPct = completedCount
+        ? ((completedCount - late) / completedCount * 100)
+        : 0;
+      return { completed: completedCount, total, late, inProgress, volume, avgRate, slaPct };
+    }
+
+    function pctChange(cur, prev) {
+      if (!prev) return cur ? 100 : 0;
+      return ((cur - prev) / prev) * 100;
+    }
+
+    function formatTrend(cur, prev, invert) {
+      if (!prev && !cur) return { text: '—', cls: 'neutral' };
+      const pct = pctChange(cur, prev);
+      if (Math.abs(pct) < 0.05) return { text: '→ 0%', cls: 'neutral' };
+      const up = pct > 0;
+      const good = invert ? !up : up;
+      const arrow = up ? '↑' : '↓';
+      return { text: `${arrow} ${Math.abs(pct).toFixed(1)}%`, cls: good ? 'good' : 'bad' };
+    }
+
+    function setTrend(elId, trend) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.textContent = trend.text;
+      el.className = `kpi-trend ${trend.cls}`;
+    }
+
+    function resetAllFilters() {
+      state.customers.clear();
+      state.carriers.clear();
+      state.countries.clear();
+      state.logists.clear();
+      state.tsTypes.clear();
+      state.loadTypes.clear();
+      state.quarters.clear();
+      state.months.clear();
+      state.orderSearch = '';
+      const searchEl = document.getElementById('orderSearch');
+      if (searchEl) searchEl.value = '';
+      document.querySelectorAll('.filters-left li.selected').forEach(li => li.classList.remove('selected'));
+      document.querySelectorAll('#filterQuarter .time-btn.active, #filterMonth .time-btn.active').forEach(b => b.classList.remove('active'));
+      rebuildHeaderFilters();
+      rebuildMonthFilter();
+      refresh();
+    }
+
+    function groupBy(arr, key) {
+      const map = {};
+      arr.forEach(o => { map[o[key]] = map[o[key]] || []; map[o[key]].push(o); });
+      return map;
+    }
+
+    function sumBy(arr, fn) {
+      return arr.reduce((s, o) => s + fn(o), 0);
+    }
+
+    function topKeys(groupMap, n, scoreFn) {
+      return Object.entries(groupMap)
+        .map(([key, items]) => ({ key, score: scoreFn(items) }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, n)
+        .map(x => x.key);
+    }
+
+    function completedWithDays(data) {
+      return data.filter(o => o.status === 'completed' && o.deliveryDays > 0);
+    }
+
+    function deliveryMeanSigma(values) {
+      if (!values.length) return { mean: 0, sigma: 0 };
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const sigma = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
+      return { mean, sigma };
+    }
+
+    function closestDayIndex(days, target) {
+      if (!days.length) return -1;
+      let best = 0;
+      let bestDiff = Infinity;
+      days.forEach((d, i) => {
+        const diff = Math.abs(d - target);
+        if (diff < bestDiff) { bestDiff = diff; best = i; }
+      });
+      return best;
+    }
+
+    function cumProbUpTo(days, dayBuckets, total, targetDay) {
+      let cum = 0;
+      for (const d of days) {
+        if (d > targetDay) break;
+        cum += dayBuckets[d];
+      }
+      return total ? (cum / total * 100) : 0;
+    }
+
+    // ── Chart defaults (Apple style) ──
+    const C = {
+      accent: '#8b92ff', accentLight: '#a5abff', accentDark: '#6d74e8',
+      violet: '#b794f6', cyan: '#38bdf8', emerald: '#22c55e', mint: '#2dd4bf',
+      amber: '#fbbf24', gold: '#f5c842', goldDark: '#d4a017',
+      coral: '#f87171', rose: '#fb7185'
+    };
+    const PALETTE = [C.accent, C.violet, C.cyan, C.emerald, C.amber, C.coral];
+
+    function createSigmaLinesPlugin(markers) {
+      return {
+        id: 'sigmaLinesOverlay',
+        afterDatasetsDraw(chart) {
+          if (!markers?.length) return;
+
+          const { ctx, chartArea, scales } = chart;
+          const xScale = scales.x;
+          if (!xScale || !chartArea) return;
+
+          ctx.save();
+          markers.forEach(m => {
+            if (m.index < 0) return;
+            const x = xScale.getPixelForValue(m.index);
+            if (x < chartArea.left || x > chartArea.right) return;
+
+            ctx.strokeStyle = m.color;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x, chartArea.top);
+            ctx.lineTo(x, chartArea.bottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = m.color;
+            ctx.font = '600 9px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(m.label, x, chartArea.top + 10);
+            ctx.font = '500 8px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.fillText(`${m.prob.toFixed(0)}%`, x, chartArea.top + 20);
+          });
+          ctx.restore();
+        }
+      };
+    }
+
+    function buildSigmaMarkers(days, dayBuckets, total, mean, sigma) {
+      if (!days.length || !total || sigma <= 0) return [];
+      const colors = [C.gold, C.amber, C.coral];
+      return [1, 2, 3].map((n, i) => {
+        const targetDay = Math.max(1, Math.round(mean + n * sigma));
+        const index = closestDayIndex(days, targetDay);
+        const day = days[index];
+        return {
+          n,
+          label: n === 1 ? 'σ' : `${n}σ`,
+          day,
+          index,
+          prob: cumProbUpTo(days, dayBuckets, total, day),
+          color: colors[i]
+        };
+      });
+    }
+
+    Chart.defaults.color = 'rgba(255,255,255,0.58)';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.10)';
+    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+    Chart.defaults.font.size = 11;
+
+    function destroyChart(id) {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    }
+
+    const CHART_BASE = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400, easing: 'easeOutQuart' },
+      layout: { padding: { top: 4, bottom: 0, left: 0, right: 4 } }
+    };
+
+    const SCALE_DEFAULTS = {
+      grid: { color: 'rgba(255,255,255,0.09)', drawBorder: false },
+      ticks: { font: { size: 10 }, color: 'rgba(255,255,255,0.52)', padding: 4 },
+      border: { display: false }
+    };
+
+    function barGrad(canvas, c1, c2) {
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, canvas.parentElement.clientHeight || 200);
+      g.addColorStop(0, c1);
+      g.addColorStop(1, c2);
+      return g;
+    }
+
+    function legendOpts() {
+      return {
+        display: true, position: 'bottom',
+        labels: { boxWidth: 8, boxHeight: 8, useBorderRadius: true, borderRadius: 4, padding: 10, font: { size: 10, weight: '500' }, color: 'rgba(255,255,255,0.62)' }
+      };
+    }
+
+    function setChart(id, canvasId, config) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (charts[id]) {
+        charts[id].destroy();
+        delete charts[id];
+      }
+      charts[id] = new Chart(canvas, config);
+    }
+
+    // ── Update KPIs ──
+    function updateKPIs(data) {
+      const m = computeMetrics(data);
+      const prevPeriod = getComparisonPeriod();
+      const prevData = getFilteredOrdersFor(prevPeriod.year, prevPeriod.quarters, prevPeriod.months);
+      const pm = computeMetrics(prevData);
+      const cmpLabel = getComparisonLabel(prevPeriod);
+      const modeLabel = state.compareMode === 'quarter' && state.quarters.size === 1 ? 'к пред. кв.' : 'к пред. году';
+
+      document.getElementById('kpiCompleted').textContent = m.completed;
+      document.getElementById('kpiTotal').textContent = m.total;
+      document.getElementById('kpiLate').textContent = m.late;
+      document.getElementById('kpiInProgress').textContent = m.inProgress;
+      document.getElementById('kpiVolume').textContent =
+        m.volume >= 1e6 ? (m.volume / 1e6).toFixed(1).replace('.', ',') + ' млн USD' :
+        m.volume >= 1e3 ? Math.round(m.volume / 1e3) + ' тыс USD' : Math.round(m.volume) + ' USD';
+      document.getElementById('kpiSla').textContent = m.slaPct ? m.slaPct.toFixed(1) + '%' : '—';
+
+      setTrend('kpiCompletedTrend', formatTrend(m.completed, pm.completed, false));
+      setTrend('kpiTotalTrend', formatTrend(m.total, pm.total, false));
+      setTrend('kpiLateTrend', formatTrend(m.late, pm.late, true));
+      setTrend('kpiInProgressTrend', formatTrend(m.inProgress, pm.inProgress, true));
+      setTrend('kpiVolumeTrend', formatTrend(m.volume, pm.volume, false));
+      setTrend('kpiSlaTrend', formatTrend(m.slaPct, pm.slaPct, false));
+
+      const rateTrend = formatTrend(m.avgRate, pm.avgRate, true);
+      const lateTrend = formatTrend(m.late, pm.late, true);
+      const totalTrend = formatTrend(m.total, pm.total, false);
+      document.getElementById('compareBannerItems').innerHTML = prevData.length ? [
+        `<span>vs ${cmpLabel} (${modeLabel})</span>`,
+        `<span>Заявки: <span class="${totalTrend.cls === 'good' ? 'good' : totalTrend.cls === 'bad' ? 'bad' : ''}">${totalTrend.text}</span></span>`,
+        `<span>Опоздания: <span class="${lateTrend.cls === 'good' ? 'good' : lateTrend.cls === 'bad' ? 'bad' : ''}">${lateTrend.text}</span></span>`,
+        `<span>Ставка ${selectedRateCurrency}: <span class="${rateTrend.cls === 'good' ? 'good' : rateTrend.cls === 'bad' ? 'bad' : ''}">${rateTrend.text}</span></span>`,
+        `<span>SLA: <span class="${formatTrend(m.slaPct, pm.slaPct, false).cls === 'good' ? 'good' : 'bad'}">${formatTrend(m.slaPct, pm.slaPct, false).text}</span></span>`
+      ].join('') : '<span>Нет данных за прошлый период</span>';
+
+      updateHeaderRate(data);
+    }
+
+    // ── Chart updaters ──
+    function updateChartDeliveryTime(data) {
+      const valid = completedWithDays(data);
+      const byCarrier = groupBy(valid, 'carrier');
+      const carriers = topKeys(byCarrier, 8, items => items.length);
+
+      const avgDays = carriers.map(c => {
+        const arr = byCarrier[c];
+        return sumBy(arr, o => o.deliveryDays) / arr.length;
+      });
+      const latePct = carriers.map(c => {
+        const arr = byCarrier[c];
+        const completed = arr.length;
+        return completed ? (arr.filter(o => o.late).length / completed * 100) : 0;
+      });
+
+      const canvas = document.getElementById('chartDeliveryTime');
+      setChart('deliveryTime', 'chartDeliveryTime', {
+        type: 'bar',
+        data: {
+          labels: carriers,
+          datasets: [
+            { label: 'Дней', data: avgDays, backgroundColor: barGrad(canvas, C.accentLight, C.accent), borderRadius: 6, yAxisID: 'y', barPercentage: 0.65 },
+            { label: '% опозданий', data: latePct, type: 'line', borderColor: C.rose, backgroundColor: C.rose,
+              pointRadius: 3, pointHoverRadius: 5, borderWidth: 2.5, yAxisID: 'y1', tension: 0.42 }
+          ]
+        },
+        options: {
+          ...CHART_BASE,
+          plugins: { legend: legendOpts() },
+          scales: {
+            x: { ...SCALE_DEFAULTS, ticks: { ...SCALE_DEFAULTS.ticks, maxRotation: 40 } },
+            y: { ...SCALE_DEFAULTS, position: 'left', beginAtZero: true },
+            y1: { ...SCALE_DEFAULTS, position: 'right', grid: { drawOnChartArea: false }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function updateChartOrders(data) {
+      const completed = data.filter(o => o.status === 'completed');
+      const byCustomer = groupBy(completed, 'customer');
+      const customers = topKeys(byCustomer, 7, items => items.length);
+      const onTime = customers.map(c => byCustomer[c].filter(o => !o.late).length);
+      const late = customers.map(c => byCustomer[c].filter(o => o.late).length);
+
+      const canvas2 = document.getElementById('chartOrders');
+      setChart('orders', 'chartOrders', {
+        type: 'bar',
+        data: {
+          labels: customers.map(c => c.replace(/ООО |ЗАО |АО |ПАО |ИП /g, '').replace(/"/g, '')),
+          datasets: [
+            { label: 'В срок', data: onTime, backgroundColor: barGrad(canvas2, C.mint, C.emerald), borderRadius: 5, stack: 's' },
+            { label: 'С опозданием', data: late, backgroundColor: C.rose, borderRadius: 5, stack: 's' }
+          ]
+        },
+        options: {
+          ...CHART_BASE,
+          plugins: { legend: legendOpts() },
+          scales: {
+            x: { ...SCALE_DEFAULTS, stacked: true, ticks: { ...SCALE_DEFAULTS.ticks, maxRotation: 40 } },
+            y: { ...SCALE_DEFAULTS, stacked: true, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function updateChartRateVolume(data) {
+      const byCarrier = groupBy(data.filter(o => o.rate > 0 || o.volume > 0), 'carrier');
+      const carriers = topKeys(byCarrier, 7, items => sumBy(items, o => o.volume));
+
+      const rates = carriers.map(c => {
+        const withRate = byCarrier[c].filter(o => o.rate > 0);
+        return withRate.length ? sumBy(withRate, o => o.rate) / withRate.length / 1000 : 0;
+      });
+      const volumes = carriers.map(c => sumBy(byCarrier[c], o => o.volume) / 1e6);
+
+      const canvas3 = document.getElementById('chartRateVolume');
+      setChart('rateVolume', 'chartRateVolume', {
+        type: 'bar',
+        data: {
+          labels: carriers,
+          datasets: [
+            { label: 'Ставка, тыс USD', data: rates, backgroundColor: barGrad(canvas3, C.gold, C.goldDark), borderRadius: 6, yAxisID: 'y', barPercentage: 0.55 },
+            { label: 'Объём, млн USD', data: volumes, type: 'line', borderColor: C.rose, backgroundColor: C.rose,
+              pointRadius: 4, pointHoverRadius: 6, borderWidth: 2.5, yAxisID: 'y1', tension: 0.38 }
+          ]
+        },
+        options: {
+          ...CHART_BASE,
+          plugins: { legend: legendOpts() },
+          scales: {
+            x: { ...SCALE_DEFAULTS, ticks: { ...SCALE_DEFAULTS.ticks, maxRotation: 40 } },
+            y: { ...SCALE_DEFAULTS, position: 'left', beginAtZero: true },
+            y1: { ...SCALE_DEFAULTS, position: 'right', grid: { drawOnChartArea: false }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function updateChartProbability(data) {
+      const completed = completedWithDays(data);
+      const dayBuckets = {};
+      completed.forEach(o => {
+        dayBuckets[o.deliveryDays] = (dayBuckets[o.deliveryDays] || 0) + 1;
+      });
+      const days = Object.keys(dayBuckets).map(Number).sort((a, b) => a - b);
+      if (!days.length) {
+        setChart('probability', 'chartProbability', {
+          type: 'bar',
+          data: { labels: ['—'], datasets: [{ label: 'Заявок', data: [0], backgroundColor: C.mint }] },
+          options: {
+            ...CHART_BASE,
+            plugins: { legend: { display: false } },
+            scales: { x: { ...SCALE_DEFAULTS }, y: { ...SCALE_DEFAULTS, beginAtZero: true } }
+          }
+        });
+        return;
+      }
+
+      const counts = days.map(d => dayBuckets[d]);
+      const total = completed.length || 1;
+      let cum = 0;
+      const prob = days.map(d => { cum += dayBuckets[d]; return (cum / total * 100); });
+
+      const { mean, sigma } = deliveryMeanSigma(completed.map(o => o.deliveryDays));
+      const sigmaMarkers = buildSigmaMarkers(days, dayBuckets, total, mean, sigma);
+
+      const canvas4 = document.getElementById('chartProbability');
+      setChart('probability', 'chartProbability', {
+        type: 'bar',
+        plugins: [createSigmaLinesPlugin(sigmaMarkers)],
+        data: {
+          labels: days.map(d => d + ''),
+          datasets: [
+            { label: 'Заявок', data: counts, backgroundColor: barGrad(canvas4, C.mint, C.emerald), borderRadius: 4, yAxisID: 'y', barPercentage: 0.8 },
+            { label: 'Вероятность %', data: prob, type: 'line', borderColor: C.violet, backgroundColor: C.violet,
+              pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5, yAxisID: 'y1', tension: 0.42, fill: false },
+            ...sigmaMarkers.map(m => ({
+              label: m.label,
+              data: days.map((_, i) => (i === m.index ? m.prob : null)),
+              type: 'scatter',
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              pointBackgroundColor: m.color,
+              pointBorderColor: '#fff',
+              pointBorderWidth: 1.5,
+              yAxisID: 'y1',
+              showLine: false,
+              sigmaMeta: m
+            }))
+          ]
+        },
+        options: {
+          ...CHART_BASE,
+          layout: { padding: { top: 24, bottom: 0, left: 0, right: 4 } },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: legendOpts(),
+            tooltip: {
+              filter(item) {
+                return item.parsed.y != null;
+              },
+              callbacks: {
+                title(items) {
+                  if (!items.length) return '';
+                  const day = items[0].label;
+                  return `${day} дн.`;
+                },
+                label(ctx) {
+                  const label = ctx.dataset.label || '';
+                  if (label === 'σ' || /^\dσ$/.test(label)) {
+                    const m = ctx.dataset.sigmaMeta;
+                    return m
+                      ? ` ${m.label} (${m.day} дн.): ${m.prob.toFixed(1)}%`
+                      : ` ${label}: ${ctx.parsed.y.toFixed(1)}%`;
+                  }
+                  if (label.includes('Вероятность')) {
+                    return ` Вероятность: ${ctx.parsed.y.toFixed(1)}%`;
+                  }
+                  if (label.includes('Заявок')) {
+                    return ` Заявок: ${ctx.parsed.y}`;
+                  }
+                  return ` ${label}: ${ctx.parsed.y}`;
+                },
+                afterBody(items) {
+                  const sigmaItem = items.find(i => i.dataset.label === 'σ' || /^\dσ$/.test(i.dataset.label || ''));
+                  if (!sigmaItem || sigmaMarkers.length < 3) return [];
+                  return [
+                    '',
+                    `μ = ${mean.toFixed(1)} дн., σ = ${sigma.toFixed(1)} дн.`,
+                    ...sigmaMarkers.map(m => `${m.label}: ${m.day} дн. → ${m.prob.toFixed(1)}%`)
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ...SCALE_DEFAULTS },
+            y: { ...SCALE_DEFAULTS, position: 'left', beginAtZero: true },
+            y1: { ...SCALE_DEFAULTS, position: 'right', grid: { drawOnChartArea: false }, min: 0, max: 100 }
+          }
+        }
+      });
+    }
+
+    function slaOnTimePct(items) {
+      const done = items.filter(o => o.status === 'completed');
+      if (!done.length) return null;
+      return (done.filter(o => !o.late).length / done.length) * 100;
+    }
+
+    function compactLegend() {
+      return {
+        display: true,
+        position: 'bottom',
+        labels: {
+          boxWidth: 6,
+          boxHeight: 6,
+          useBorderRadius: true,
+          borderRadius: 2,
+          padding: 4,
+          font: { size: 8, weight: '500' },
+          color: 'rgba(255,255,255,0.62)'
+        }
+      };
+    }
+
+    const DOUGHNUT_COMPACT = {
+      cutout: '58%',
+      layout: { padding: { top: 2, bottom: 0, left: 0, right: 0 } }
+    };
+
+    const SCALE_COMPACT_Y = {
+      ...SCALE_DEFAULTS,
+      ticks: { ...SCALE_DEFAULTS.ticks, font: { size: 8 }, padding: 2, autoSkip: false }
+    };
+
+    function doughnutTooltip(total) {
+      return {
+        callbacks: {
+          label(ctx) {
+            const v = ctx.parsed;
+            const pct = total ? (v / total * 100).toFixed(1) : 0;
+            return ` ${ctx.label}: ${v} (${pct}%)`;
+          }
+        }
+      };
+    }
+
+    function updateChartSLA(data) {
+      const key = state.slaDimension;
+      const completed = data.filter(o => o.status === 'completed');
+      const byGroup = groupBy(completed, key);
+      const groups = topKeys(byGroup, 6, items => items.length);
+      const slaValues = groups.map(g => slaOnTimePct(byGroup[g]) ?? 0);
+      const lateValues = groups.map(g => {
+        const arr = byGroup[g];
+        return arr.length ? (arr.filter(o => o.late).length / arr.length * 100) : 0;
+      });
+      const canvas = document.getElementById('chartSLA');
+
+      setChart('sla', 'chartSLA', {
+        type: 'bar',
+        data: {
+          labels: groups.map(g => shortLabel(g, 11)),
+          datasets: [
+            { label: 'В срок, %', data: slaValues, backgroundColor: barGrad(canvas, C.mint, C.emerald), borderRadius: 4, stack: 's', barPercentage: 0.72 },
+            { label: 'С опозданием, %', data: lateValues, backgroundColor: C.coral, borderRadius: 4, stack: 's', barPercentage: 0.72 }
+          ]
+        },
+        options: {
+          ...CHART_BASE,
+          indexAxis: 'y',
+          plugins: { legend: compactLegend() },
+          scales: {
+            x: { ...SCALE_DEFAULTS, stacked: true, max: 100, beginAtZero: true, ticks: { ...SCALE_DEFAULTS.ticks, font: { size: 8 }, maxTicksLimit: 5 } },
+            y: { ...SCALE_COMPACT_Y, stacked: true }
+          }
+        }
+      });
+    }
+
+    function updateChartArrivalDays(data) {
+      const valid = data.filter(o => o.status === 'completed' && o.deliveryDays > 0 && getArrivalMonthKey(o));
+      const buckets = {};
+
+      valid.forEach(o => {
+        const key = getArrivalMonthKey(o);
+        if (!buckets[key]) buckets[key] = { sum: 0, count: 0 };
+        buckets[key].sum += o.deliveryDays;
+        buckets[key].count += 1;
+      });
+
+      const keys = Object.keys(buckets).sort();
+      const labels = keys.map(formatArrivalMonthLabel);
+      const avgDays = keys.map(k => buckets[k].sum / buckets[k].count);
+      const canvas = document.getElementById('chartArrivalDays');
+
+      setChart('arrivalDays', 'chartArrivalDays', {
+        type: 'bar',
+        data: {
+          labels: keys.length ? labels : ['—'],
+          datasets: [{
+            label: 'Срок, дн.',
+            data: keys.length ? avgDays : [0],
+            backgroundColor: keys.length ? barGrad(canvas, C.cyan, C.accent) : C.cyan,
+            borderRadius: 4,
+            barPercentage: 0.72
+          }]
+        },
+        options: {
+          ...CHART_BASE,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title(items) {
+                  if (!items.length || !keys.length) return '';
+                  return `Прибытие: ${labels[items[0].dataIndex]}`;
+                },
+                label(ctx) {
+                  if (!keys.length) return ' Нет данных';
+                  const k = keys[ctx.dataIndex];
+                  const n = buckets[k].count;
+                  return ` Срок: ${ctx.parsed.y.toFixed(1)} дн. (${n} заяв.)`;
+                },
+                afterLabel(ctx) {
+                  if (!keys.length) return '';
+                  return ' от даты выезда до прибытия';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ...SCALE_COMPACT_Y,
+              ticks: { ...SCALE_COMPACT_Y.ticks, maxRotation: 50, minRotation: 50 }
+            },
+            y: {
+              ...SCALE_DEFAULTS,
+              beginAtZero: true,
+              ticks: { ...SCALE_DEFAULTS.ticks, font: { size: 8 }, maxTicksLimit: 5 }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChartTsType(data) {
+      const byType = groupBy(data, 'tsType');
+      const types = topKeys(byType, 5, items => items.length);
+      const counts = types.map(t => byType[t].length);
+      const total = counts.reduce((a, b) => a + b, 0) || 1;
+      const colors = types.map((_, i) => PALETTE[i % PALETTE.length]);
+
+      setChart('tsType', 'chartTsType', {
+        type: 'doughnut',
+        data: {
+          labels: types.map(t => shortLabel(t, 10)),
+          datasets: [{
+            data: counts,
+            backgroundColor: colors,
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          ...CHART_BASE,
+          ...DOUGHNUT_COMPACT,
+          plugins: {
+            legend: compactLegend(),
+            tooltip: doughnutTooltip(total)
+          }
+        }
+      });
+    }
+
+    function refresh() {
+      ensureInitYear();
+      const data = getFilteredOrders();
+      updateOrderSearchHint(data.length);
+      DashData.persistOrders(ALL_ORDERS, DATA_VERSION);
+
+      const steps = [
+        ['KPI', () => updateKPIs(data)],
+        ['deliveryTime', () => updateChartDeliveryTime(data)],
+        ['orders', () => updateChartOrders(data)],
+        ['rateVolume', () => updateChartRateVolume(data)],
+        ['probability', () => updateChartProbability(data)],
+        ['sla', () => updateChartSLA(data)],
+        ['arrivalDays', () => updateChartArrivalDays(data)],
+        ['tsType', () => updateChartTsType(data)]
+      ];
+
+      for (const [name, fn] of steps) {
+        try {
+          fn();
+        } catch (err) {
+          console.error(`Chart error (${name}):`, err);
+        }
+      }
+    }
+
+    // ── Init ──
+    ALL_ORDERS = ALL_ORDERS.map(normalizeOrderFields);
+    ensureInitYear();
+    bindFilterEvents();
+    bindCurrencyChips();
+    rebuildSidebarFilters();
+    rebuildHeaderFilters();
+    buildTimeButtons();
+    refresh();
+
+    let orderSearchTimer;
+    document.getElementById('orderSearch').addEventListener('input', e => {
+      state.orderSearch = e.target.value;
+      clearTimeout(orderSearchTimer);
+      orderSearchTimer = setTimeout(refresh, 200);
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', resetAllFilters);
+
+    document.getElementById('compareMode').addEventListener('click', e => {
+      const btn = e.target.closest('.time-btn');
+      if (!btn) return;
+      state.compareMode = btn.dataset.value;
+      document.querySelectorAll('#compareMode .time-btn').forEach(b => b.classList.toggle('active', b === btn));
+      refresh();
+    });
+
+    document.getElementById('slaTabs').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-sla]');
+      if (!btn) return;
+      state.slaDimension = btn.dataset.sla;
+      document.querySelectorAll('#slaTabs button').forEach(b => b.classList.toggle('active', b === btn));
+      updateChartSLA(getFilteredOrders());
+    });
+
+    document.getElementById('uploadBtn').addEventListener('click', () => {
+      document.getElementById('excelFile').click();
+    });
+
+    document.getElementById('excelFile').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (file) handleExcelUpload(file);
+      e.target.value = '';
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        Object.values(charts).forEach(c => c.resize());
+      }, 150);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Карта регионов — Логистика</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="shared-orders.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0e14;
+      --surface: rgba(32, 30, 42, 0.88);
+      --surface-solid: #22202c;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-light: rgba(255, 255, 255, 0.15);
+      --text: rgba(255, 255, 255, 0.95);
+      --text-secondary: rgba(255, 255, 255, 0.62);
+      --accent: #8b92ff;
+      --accent-bright: #a5abff;
+      --accent-glow: rgba(139, 146, 255, 0.38);
+      --violet: #b794f6;
+      --mint: #2dd4bf;
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      --sidebar-w: 280px;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+      gap: 10px;
+      padding: 12px 16px;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: saturate(140%) blur(20px);
+      -webkit-backdrop-filter: saturate(140%) blur(20px);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 14px;
+      padding: 8px 14px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 32px; height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #fff;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .header-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .header-divider {
+      width: 1px; height: 28px;
+      background: var(--border-light);
+      flex-shrink: 0;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 500;
+      transition: background 0.18s, border-color 0.18s;
+    }
+
+    .nav-link:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-light);
+    }
+
+    .nav-link.active {
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+
+    .header-filters {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .filter-label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .segmented {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+    }
+
+    .time-btn {
+      padding: 5px 10px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .time-btn:hover { color: var(--text); }
+
+    .time-btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--accent-bright);
+      font-weight: 600;
+    }
+
+    .kpi-chip {
+      padding: 6px 12px;
+      border-radius: 9px;
+      background: rgba(124, 131, 240, 0.12);
+      border: 1px solid rgba(124, 131, 240, 0.25);
+    }
+
+    .kpi-chip em {
+      display: block;
+      font-style: normal;
+      font-size: 9px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-chip strong {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 1fr var(--sidebar-w);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .map-wrap {
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      min-height: 0;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #1a1922;
+      z-index: 0;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 1000;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(22, 21, 30, 0.92);
+      border: 1px solid var(--border-light);
+      font-size: 10px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .legend-row:first-child { margin-top: 0; }
+
+    .legend-dot {
+      border-radius: 50%;
+      background: rgba(124, 131, 240, 0.45);
+      border: 2px solid var(--accent-bright);
+      flex-shrink: 0;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .panel {
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .panel h2 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .region-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.15) transparent;
+    }
+
+    .region-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .region-item:hover { background: rgba(255, 255, 255, 0.05); }
+
+    .region-rank {
+      width: 22px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .region-info { flex: 1; min-width: 0; }
+
+    .region-name {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .region-country {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .region-count {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent-bright);
+      flex-shrink: 0;
+    }
+
+    .region-bar-wrap {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .region-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--violet));
+      border-radius: 2px;
+    }
+
+    .empty-state {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      padding: 24px 12px;
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: rgba(22, 21, 30, 0.96);
+      color: var(--text);
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .leaflet-popup-tip { background: rgba(22, 21, 30, 0.96); }
+
+    .popup-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .popup-count {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+
+    .popup-meta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+      .sidebar { max-height: 220px; }
+      --sidebar-w: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header glass">
+      <a class="logo" href="index.html" title="На главную">L</a>
+      <div>
+        <div class="header-title">Карта регионов отгрузки</div>
+        <div class="header-sub">Количество заявок по регионам и странам</div>
+      </div>
+
+      <div class="header-divider"></div>
+
+      <a class="nav-link" href="index.html">← Дашборд</a>
+      <a class="nav-link active" href="map.html">Карта</a>
+      <a class="nav-link" href="candles.html">Свечи</a>
+      <a class="nav-link" href="analytics.html">Аналитика</a>
+
+      <div class="header-filters">
+        <span class="filter-label">Год</span>
+        <div class="segmented" id="filterYear"></div>
+        <div class="kpi-chip">
+          <em>Заявок на карте</em>
+          <strong id="kpiTotal">—</strong>
+        </div>
+        <div class="kpi-chip">
+          <em>Регионов</em>
+          <strong id="kpiRegions">—</strong>
+        </div>
+      </div>
+    </header>
+
+    <div class="main">
+      <div class="map-wrap glass">
+        <div id="map"></div>
+        <div class="map-legend">
+          <div>Размер маркера — число заявок</div>
+          <div class="legend-row"><span class="legend-dot" style="width:10px;height:10px"></span> мало</div>
+          <div class="legend-row"><span class="legend-dot" style="width:22px;height:22px"></span> много</div>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel glass">
+          <h2>Топ регионов</h2>
+          <ul class="region-list" id="regionList"></ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    let ALL_ORDERS = DashData.loadOrders(4);
+    let map;
+    let markersLayer;
+    let markerRefs = [];
+    let state = { year: null };
+
+    function getYears() {
+      return [...new Set(ALL_ORDERS.map(o => o.year))].sort((a, b) => a - b);
+    }
+
+    function filterOrders() {
+      return ALL_ORDERS.filter(o => !state.year || o.year === state.year);
+    }
+
+    function radiusForCount(count, maxCount) {
+      const minR = 12;
+      const maxR = 42;
+      if (maxCount <= 1) return minR + 8;
+      return minR + (count / maxCount) * (maxR - minR);
+    }
+
+    function jitter(key) {
+      const h = DashData.hashStr(key);
+      return {
+        lat: ((h % 100) - 50) * 0.008,
+        lng: (((h / 100) | 0) % 100 - 50) * 0.012
+      };
+    }
+
+    function initMap() {
+      map = L.map('map', {
+        zoomControl: true,
+        attributionControl: true
+      }).setView([35, 85], 3);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function popupHtml(group) {
+      const loc = group.location;
+      const title = loc.display || group.region;
+      const share = filterOrders().length
+        ? (group.count / filterOrders().length * 100).toFixed(1)
+        : '0';
+      return `
+        <div class="popup-title">${title}</div>
+        <div class="popup-count">${group.count} заявок</div>
+        <div class="popup-meta">${share}% от выборки · ${group.country}</div>
+      `;
+    }
+
+    function renderMap(groups) {
+      markersLayer.clearLayers();
+      markerRefs = [];
+
+      if (!groups.length) return;
+
+      const maxCount = Math.max(...groups.map(g => g.count));
+      const bounds = [];
+
+      groups.forEach((group, idx) => {
+        const key = `${group.country}::${group.region}`;
+        const j = jitter(key);
+        const lat = group.location.lat + j.lat;
+        const lng = group.location.lng + j.lng;
+        const r = radiusForCount(group.count, maxCount);
+
+        const circle = L.circleMarker([lat, lng], {
+          radius: r,
+          fillColor: group.location.unknown ? '#f0b040' : '#7c83f0',
+          fillOpacity: 0.55,
+          color: group.location.unknown ? '#e8bc4a' : '#959bf5',
+          weight: 2,
+          opacity: 0.9
+        });
+
+        circle.bindPopup(popupHtml(group), { maxWidth: 240 });
+        circle.bindTooltip(`${group.location.display || group.region}: ${group.count}`, {
+          direction: 'top',
+          offset: [0, -r],
+          opacity: 0.92
+        });
+
+        circle.on('mouseover', () => circle.setStyle({ fillOpacity: 0.75, weight: 3 }));
+        circle.on('mouseout', () => circle.setStyle({ fillOpacity: 0.55, weight: 2 }));
+
+        circle.addTo(markersLayer);
+        markerRefs.push({ circle, group, idx });
+        bounds.push([lat, lng]);
+      });
+
+      if (bounds.length === 1) {
+        map.setView(bounds[0], 5);
+      } else if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 6 });
+      }
+    }
+
+    function renderSidebar(groups, total) {
+      const list = document.getElementById('regionList');
+      const maxCount = groups[0]?.count || 1;
+
+      if (!groups.length) {
+        list.innerHTML = '<li class="empty-state">Нет данных для отображения</li>';
+        return;
+      }
+
+      list.innerHTML = groups.map((g, i) => {
+        const pct = Math.round(g.count / maxCount * 100);
+        const title = g.location.display || g.region;
+        return `
+          <li class="region-item" data-idx="${i}">
+            <span class="region-rank">${i + 1}</span>
+            <div class="region-info">
+              <div class="region-name" title="${title}">${title}</div>
+              <div class="region-country">${g.country}</div>
+              <div class="region-bar-wrap"><div class="region-bar" style="width:${pct}%"></div></div>
+            </div>
+            <span class="region-count">${g.count}</span>
+          </li>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.region-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const idx = +el.dataset.idx;
+          const ref = markerRefs[idx];
+          if (!ref) return;
+          const ll = ref.circle.getLatLng();
+          map.setView(ll, Math.max(map.getZoom(), 5), { animate: true });
+          ref.circle.openPopup();
+        });
+      });
+    }
+
+    function refresh() {
+      const filtered = filterOrders();
+      const groups = DashData.aggregateByRegion(filtered);
+
+      document.getElementById('kpiTotal').textContent = filtered.length;
+      document.getElementById('kpiRegions').textContent = groups.length;
+
+      renderMap(groups);
+      renderSidebar(groups, filtered.length);
+    }
+
+    function buildYearFilter() {
+      const years = getYears();
+      const container = document.getElementById('filterYear');
+      if (state.year != null && !years.includes(state.year)) state.year = null;
+
+      container.innerHTML = [
+        `<button class="time-btn${state.year == null ? ' active' : ''}" data-value="">Все</button>`,
+        ...years.map(y =>
+          `<button class="time-btn${state.year === y ? ' active' : ''}" data-value="${y}">${y}</button>`
+        )
+      ].join('');
+
+      container.querySelectorAll('.time-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.value;
+          state.year = v ? +v : null;
+          container.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          refresh();
+        });
+      });
+    }
+
+    function reloadFromStorage() {
+      try {
+        const raw = localStorage.getItem('dashOrders');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) ALL_ORDERS = parsed;
+        }
+      } catch (_) { /* ignore */ }
+    }
+
+    initMap();
+    buildYearFilter();
+    refresh();
+
+    window.addEventListener('storage', e => {
+      if (e.key === 'dashOrders') {
+        reloadFromStorage();
+        buildYearFilter();
+        refresh();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      reloadFromStorage();
+      refresh();
+    });
+
+    window.addEventListener('resize', () => {
+      map.invalidateSize();
+    });
+  </script>
+</body>
+</html>
